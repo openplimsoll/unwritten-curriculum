@@ -17,9 +17,9 @@ Nobody is wrong here. A speaker believes the word is plain English and does not 
 
 ## Resources
 
-- Site: https://brettleehari.github.io/hidden-curriculum/
+- Site: https://openplimsoll.github.io/unwritten-curriculum/
 - Dataset mirror: https://huggingface.co/datasets/brettleehari/hidden-curriculum
-- Paper: https://brettleehari.github.io/hidden-curriculum/paper/The_Hidden_Curriculum.pdf (source in `paper/`)
+- Paper: https://openplimsoll.github.io/unwritten-curriculum/paper/The_Hidden_Curriculum.pdf (source in `paper/`)
 - Author: Hariprasad Sudharshan
 
 ## One Source of Truth

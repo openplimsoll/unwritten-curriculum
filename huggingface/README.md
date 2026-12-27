@@ -113,9 +113,9 @@ The CDi benchmark in the GitHub repository runs the first test.
 
 ## Source of Truth
 
-The GitHub repository holds the master file: `data/hidden-curriculum.csv` at github.com/brettleehari/hidden-curriculum. This dataset is a mirror, rebuilt on every change to the master file, together with the website and the paper's tables. Do not open pull requests here. Submit terms through the website or a GitHub issue.
+The GitHub repository holds the master file: `data/hidden-curriculum.csv` at github.com/openplimsoll/unwritten-curriculum. This dataset is a mirror, rebuilt on every change to the master file, together with the website and the paper's tables. Do not open pull requests here. Submit terms through the website or a GitHub issue.
 
-Human-readable version, one story per term: https://brettleehari.github.io/hidden-curriculum/
+Human-readable version, one story per term: https://openplimsoll.github.io/unwritten-curriculum/
 
 ## Review Line
 

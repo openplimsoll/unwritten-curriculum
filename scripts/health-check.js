@@ -4,7 +4,7 @@ const { CSV_PATH, checkDataset } = require('./lib/dataset');
 
 const HF_CSV = process.env.HF_CSV_URL
   || 'https://huggingface.co/datasets/brettleehari/hidden-curriculum/resolve/main/hidden-curriculum.csv';
-const SITE = process.env.SITE_URL || 'https://brettleehari.github.io/hidden-curriculum/';
+const SITE = process.env.SITE_URL || 'https://openplimsoll.github.io/unwritten-curriculum/';
 
 async function main() {
   const problems = [];

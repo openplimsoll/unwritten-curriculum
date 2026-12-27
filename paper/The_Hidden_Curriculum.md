@@ -527,9 +527,9 @@ Send corrections, additions, and translations. There is always room for improvem
 
 ## Data Availability
 
-- Repository and master dataset: github.com/brettleehari/hidden-curriculum (`data/hidden-curriculum.csv`)
+- Repository and master dataset: github.com/openplimsoll/unwritten-curriculum (`data/hidden-curriculum.csv`)
 - Dataset mirror: huggingface.co/datasets/brettleehari/hidden-curriculum
-- Website and submission form: brettleehari.github.io/hidden-curriculum
+- Website and submission form: openplimsoll.github.io/unwritten-curriculum
 
 One master file holds every term with a review status. This build holds 33 validated terms with the full schema and 290 candidates with a cultural source and a technical meaning, awaiting review. Table 2, Table 8, and Appendix A of this paper are generated from the master file by the same pipeline which builds the website and the HuggingFace mirror, so a change to the data changes all three. The CDi benchmark code is in the same repository.
 
@@ -583,7 +583,7 @@ One master file holds every term with a review status. This build holds 33 valid
 
 This appendix lists every term in the dataset: 323 terms, 33 validated and 290 awaiting review. It is generated from the master file. A check mark (✓) marks a validated term. Each row gives the term, the picture an American holds, and the technical or business meaning.
 
-This is a living list. Send additions, corrections, and translations through github.com/brettleehari/hidden-curriculum.
+This is a living list. Send additions, corrections, and translations through github.com/openplimsoll/unwritten-curriculum.
 
 ### A.1 American Sports (56 terms)
 

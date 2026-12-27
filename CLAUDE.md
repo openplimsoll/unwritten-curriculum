@@ -5,6 +5,7 @@
 > - `data/hidden-curriculum.csv` is the single source of truth. The story site, the HuggingFace mirror, and the paper tables are generated from it. Do not hand-edit derived files.
 > - The site shows stories (`Stories.jsx`, `StoryDetail.jsx`), not the 8-column table. Numbers on the site come from `stats.json`, never from hard-coded text such as "290+".
 > - Contributions arrive two ways (decided 2026-11-29). GitHub users open a pull request: the site form builds a CSV row and sends them to GitHub's web editor. Everyone else emails arivu.ai.org@gmail.com, either the filled review workbook (downloadable from the site) or the row the form built, and a maintainer uploads it for them. The address is set once in `site/src/config.js`. No server: the issue path and the Vercel function exist and are switched off.
+> - The repository moved to the OpenPlimsoll organization on 2026-12-27 as `openplimsoll/unwritten-curriculum`. The site is https://openplimsoll.github.io/unwritten-curriculum/. The paper title, the data file name `hidden-curriculum.csv`, and the HuggingFace dataset `brettleehari/hidden-curriculum` keep their names. Older addresses below are historical.
 > - The site opens with a guessing question, then the stories. Project status lives at `#/project`.
 
 

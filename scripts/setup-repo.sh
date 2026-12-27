@@ -2,7 +2,7 @@
 # One-time repository setup: labels the review line depends on.
 # Usage: scripts/setup-repo.sh [owner/repo]
 set -euo pipefail
-REPO="${1:-brettleehari/hidden-curriculum}"
+REPO="${1:-openplimsoll/unwritten-curriculum}"
 label() { gh label create "$1" --repo "$REPO" --color "$2" --description "$3" --force; }
 label new-term          1d76db "A term submission"
 label pending-review    fbca04 "Waiting for a maintainer"

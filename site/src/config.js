@@ -1,8 +1,9 @@
 // One place for every external address the site uses.
-export const OWNER = 'brettleehari';
-export const REPO = 'hidden-curriculum';
+export const OWNER = 'openplimsoll';
+export const REPO = 'unwritten-curriculum';
 export const REPO_URL = `https://github.com/${OWNER}/${REPO}`;
-export const DATASET_URL = `https://huggingface.co/datasets/${OWNER}/${REPO}`;
+// The HuggingFace mirror keeps its own address.
+export const DATASET_URL = 'https://huggingface.co/datasets/brettleehari/hidden-curriculum';
 // The paper PDF is built from the master CSV and published with the site.
 export const PAPER_URL = `${import.meta.env.BASE_URL}paper/The_Hidden_Curriculum.pdf`;
 

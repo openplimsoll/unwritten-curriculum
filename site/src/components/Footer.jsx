@@ -24,7 +24,7 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <a href="https://github.com/brettleehari/hidden-curriculum" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300 transition flex items-center gap-2">
+                <a href="https://github.com/openplimsoll/unwritten-curriculum" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300 transition flex items-center gap-2">
                   <ExternalLink className="w-4 h-4" /> GitHub Repository
                 </a>
               </li>
