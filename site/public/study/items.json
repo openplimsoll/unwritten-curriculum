@@ -1,0 +1,1539 @@
+{
+ "version": "pilot-1",
+ "block": {
+  "study": 4,
+  "control": 2
+ },
+ "themes": [
+  {
+   "id": "meetings",
+   "name": "Meetings and status calls",
+   "about": "Client calls, stand-ups and planning."
+  },
+  {
+   "id": "business",
+   "name": "Business and strategy",
+   "about": "Pricing, product and leadership talk."
+  },
+  {
+   "id": "engineering",
+   "name": "Engineering and infrastructure",
+   "about": "Code reviews, design documents and operations."
+  },
+  {
+   "id": "security",
+   "name": "Security and AI",
+   "about": "Security reviews and AI work."
+  }
+ ],
+ "items": [
+  {
+   "id": "SPORTS-003",
+   "term": "playbook",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A written set of steps for known situations"
+    },
+    {
+     "k": "trap",
+     "t": "A set of practice exercises for new staff"
+    },
+    {
+     "k": "distractor",
+     "t": "A record of what happened in past incidents"
+    }
+   ],
+   "sentence": "When the database stopped responding last night, the engineer on duty opened the playbook and followed it. Service was back in ten minutes.",
+   "from": "American football",
+   "picture": "A football coach's book of plays. The team studies it before the game and each play fits one situation.",
+   "adds": "The plan is prepared in advance and everyone knows it. You run the play as written. Improvising is the exception.",
+   "plain": "documented procedure",
+   "specificity": "medium"
+  },
+  {
+   "id": "SPORTS-014",
+   "term": "curveball",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A surprise problem nobody planned for"
+    },
+    {
+     "k": "trap",
+     "t": "An indirect route around an obstacle"
+    },
+    {
+     "k": "distractor",
+     "t": "A quick fix hiding the real cause"
+    }
+   ],
+   "sentence": "The plan looked fine until Friday. Then your security team threw us a curveball, and now the whole data storage design needs a review.",
+   "from": "Baseball",
+   "picture": "A baseball pitch thrown with spin. It looks straight, then bends away from the batter at the last moment.",
+   "adds": "The surprise looked routine at first and changed late. The word partly excuses the person caught by it, though a good batter is still expected to adjust.",
+   "plain": "unexpected problem",
+   "specificity": "low"
+  },
+  {
+   "id": "SPORTS-043",
+   "term": "pinch hitter",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A substitute brought in for one important task"
+    },
+    {
+     "k": "trap",
+     "t": "An aggressive person sent in early for fast results"
+    },
+    {
+     "k": "distractor",
+     "t": "The person who approves the final release"
+    }
+   ],
+   "sentence": "Dana is sick on the day of the demo, so we need a pinch hitter for the reporting module. Who do you suggest?",
+   "from": "Baseball",
+   "picture": "In baseball, a substitute batter sent in for one turn at a key moment of the game. He replaces the scheduled batter.",
+   "adds": "The substitute is picked because the moment matters, so being asked is a compliment. The role is temporary and covers one specific job.",
+   "plain": "stand-in",
+   "specificity": "high"
+  },
+  {
+   "id": "AI-019",
+   "term": "moneyball",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Use data to find value others overlook"
+    },
+    {
+     "k": "trap",
+     "t": "Put a large budget behind one big bet"
+    },
+    {
+     "k": "distractor",
+     "t": "Get early feedback from a few real users"
+    }
+   ],
+   "sentence": "We pay less than the big firms, so let's moneyball our hiring. Start with the test scores of people we rejected last year.",
+   "from": "Baseball, 2003 book",
+   "picture": "A low-budget baseball team, the Oakland A's, used statistics to sign undervalued players and won more games than far richer teams. A 2003 book and a 2011 film told the story.",
+   "adds": "Underdog pride. A small budget beats big spenders, and numbers beat the gut feeling of old experts.",
+   "plain": "data-driven search for undervalued options",
+   "specificity": "low"
+  },
+  {
+   "id": "FRONTIER-006",
+   "term": "corral",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Gather scattered things into one place"
+    },
+    {
+     "k": "trap",
+     "t": "Build it up slowly, layer by layer"
+    },
+    {
+     "k": "distractor",
+     "t": "Rank the items from most to least urgent"
+    }
+   ],
+   "sentence": "The open bugs are spread across three trackers and two spreadsheets. Will someone corral them before Thursday so we know how many we have?",
+   "from": "Western cattle ranch",
+   "picture": "A fenced pen on a western ranch. Cowboys drive loose cattle or horses into it.",
+   "adds": "The things being gathered resist and wander off, so it takes effort. It is a light joke: the people or bugs behave like cattle.",
+   "plain": "gather",
+   "specificity": "medium"
+  },
+  {
+   "id": "FOOD-024",
+   "term": "two-pizza team",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A team of about six to ten people"
+    },
+    {
+     "k": "trap",
+     "t": "A team of only two people"
+    },
+    {
+     "k": "distractor",
+     "t": "A temporary team formed for one release"
+    }
+   ],
+   "sentence": "Fourteen engineers in one group is too many. Split them into two-pizza teams, each with its own service.",
+   "from": "Delivered pizza, Amazon",
+   "picture": "Two large American delivery pizzas on a meeting table, each cut into eight slices and shared. Jeff Bezos at Amazon set the rule: no team bigger than two pizzas feed.",
+   "adds": "It signals Amazon-style management and a belief in small independent teams where everyone talks to everyone.",
+   "plain": "team of six to ten people",
+   "specificity": "low"
+  },
+  {
+   "id": "MIL-041",
+   "term": "tiger team",
+   "role": "study",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A small expert group for one hard problem"
+    },
+    {
+     "k": "trap",
+     "t": "An aggressive sales team chasing big accounts"
+    },
+    {
+     "k": "distractor",
+     "t": "A team spread across several time zones"
+    }
+   ],
+   "sentence": "This outage has come back three times. I want a tiger team on it this week. Tell me who you need and I will free them.",
+   "from": "US aerospace engineering",
+   "picture": "A handful of fierce specialists set loose on one problem. The term comes from American aerospace engineering in the 1960s, and later from military security testing.",
+   "adds": "Being named to one is an honor. It also signals the problem is serious and the group has freedom to dig anywhere.",
+   "plain": "specialist task force",
+   "specificity": "medium"
+  },
+  {
+   "id": "AI-003",
+   "term": "sandbagging",
+   "role": "study",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Deliberately performing below real ability"
+    },
+    {
+     "k": "trap",
+     "t": "Adding safeguards before an expected failure"
+    },
+    {
+     "k": "distractor",
+     "t": "Running the same test several times over"
+    }
+   ],
+   "sentence": "The model scored much lower when the prompt called it a safety test. If it is sandbagging, none of these scores tell us much.",
+   "from": "Poker and golf slang",
+   "picture": "A poker player with a strong hand who plays weak to draw the others in. Also a golf or pool player who hides real skill to win bigger later.",
+   "adds": "It is an accusation of dishonesty, not of weakness. The poor showing is on purpose and the true level shows later.",
+   "plain": "deliberate underperformance",
+   "specificity": "medium"
+  },
+  {
+   "id": "SPORTS-002",
+   "term": "sprint",
+   "role": "control",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A short fixed period of planned work"
+    },
+    {
+     "k": "trap",
+     "t": "A rushed push to meet a deadline"
+    },
+    {
+     "k": "distractor",
+     "t": "A quick daily meeting of the team"
+    }
+   ],
+   "sentence": "The export feature did not fit into this sprint. We will plan it into the next one, which starts on Monday.",
+   "from": "Track running",
+   "picture": "A short, all-out running race on a track with a fixed finish line.",
+   "adds": "Short and intense, with rest after the finish line. Sprints back to back, with no rest, go against the picture.",
+   "plain": "iteration",
+   "specificity": "high"
+  },
+  {
+   "id": "FOOD-007",
+   "term": "breadcrumb",
+   "role": "control",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A trail showing the path to this page"
+    },
+    {
+     "k": "trap",
+     "t": "Small leftover pieces of unused code"
+    },
+    {
+     "k": "distractor",
+     "t": "A short message confirming a saved change"
+    }
+   ],
+   "sentence": "Users get lost four levels down in the settings. Please add a breadcrumb at the top of every settings page.",
+   "from": "Hansel and Gretel tale",
+   "picture": "Hansel drops crumbs of bread on the forest path to find the way home.",
+   "adds": "A trail left behind you, one mark per step. In the story birds eat the crumbs and the trail fails. The software trail is reliable.",
+   "plain": "navigation path",
+   "specificity": "medium"
+  },
+  {
+   "id": "AI-012",
+   "term": "jailbreak",
+   "role": "control",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Get a system past its built-in restrictions"
+    },
+    {
+     "k": "trap",
+     "t": "Leave a vendor contract before it ends"
+    },
+    {
+     "k": "distractor",
+     "t": "Recover a system after a serious crash"
+    }
+   ],
+   "sentence": "A user managed to jailbreak the assistant over the weekend. With one odd prompt, it gave answers our policy blocks.",
+   "from": "Prison escape",
+   "picture": "A prisoner escaping from jail. Later the word named unlocking an iPhone to install software Apple did not allow.",
+   "adds": "The escape goes against the keeper's wishes and needs a trick. It carries outlaw glamour: the escaper is the hero of the story.",
+   "plain": "safety bypass",
+   "specificity": "high"
+  },
+  {
+   "id": "BIZ-034",
+   "term": "low-hanging fruit",
+   "role": "control",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "The easiest tasks with quick results"
+    },
+    {
+     "k": "trap",
+     "t": "The lowest priority items on the list"
+    },
+    {
+     "k": "distractor",
+     "t": "The features customers ask for most often"
+    }
+   ],
+   "sentence": "We have forty items and one week. Let's take the low-hanging fruit first, like the small label fixes, and leave the database work for next month.",
+   "from": "Fruit trees",
+   "picture": "Fruit on the lowest branches of a tree. You pick it first because you reach it without a ladder.",
+   "adds": "The rest of the tree is harder. The phrase sometimes belittles the work: easy means low status.",
+   "plain": "easiest wins",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-033",
+   "term": "level playing field",
+   "role": "control",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Fair conditions with no built-in advantage"
+    },
+    {
+     "k": "trap",
+     "t": "A flat structure with no managers"
+    },
+    {
+     "k": "distractor",
+     "t": "A shared workspace open to all teams"
+    }
+   ],
+   "sentence": "Every vendor gets the same documents and the same deadline. We want a level playing field, so please do not contact our engineers directly.",
+   "from": "Team sports",
+   "picture": "A sports pitch with no slope, so neither side plays uphill.",
+   "adds": "The result depends on skill alone. Using the phrase often implies someone holds an unfair advantage now.",
+   "plain": "equal conditions",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-004",
+   "term": "punt",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Put the decision off until later"
+    },
+    {
+     "k": "trap",
+     "t": "Take a risky bet on it"
+    },
+    {
+     "k": "distractor",
+     "t": "Do a quick rough version first"
+    }
+   ],
+   "sentence": "We do not have the usage data yet. Let's punt on the pricing tiers and use this call for the launch plan.",
+   "from": "American football",
+   "picture": "In American football, a team on its last try kicks the ball far down the field. It gives the ball to the other side, but far from its own goal.",
+   "adds": "A punt is a deliberate, respectable choice, not a failure. You give up the current attempt on purpose. In older hacker usage the word also means to drop a thing with no plan to return. In British and Australian English, to take a punt means to take a bet. The software meaning comes from the American game.",
+   "plain": "defer",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-039",
+   "term": "out of left field",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "It came with no warning at all"
+    },
+    {
+     "k": "trap",
+     "t": "It came from outside our area of work"
+    },
+    {
+     "k": "distractor",
+     "t": "It came much later than planned"
+    }
+   ],
+   "sentence": "Their request for an offline mode came out of left field. Nobody on their side had mentioned it in six months of weekly calls.",
+   "from": "Baseball",
+   "picture": "Left field is a far corner of a baseball ground. In the usual account, a ball thrown in from there arrives from a long way off, where nobody is looking.",
+   "adds": "The speaker finds the idea odd, not only surprising. It carries a mild judgment of the idea.",
+   "plain": "unexpected",
+   "specificity": "medium"
+  },
+  {
+   "id": "SPORTS-018",
+   "term": "full-court press",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Put all our people and effort into it"
+    },
+    {
+     "k": "trap",
+     "t": "Take formal legal action over it"
+    },
+    {
+     "k": "distractor",
+     "t": "Review it in detail before any release"
+    }
+   ],
+   "sentence": "The renewal is in six weeks and the migration is half done. We need a full-court press on this from now until then.",
+   "from": "Basketball",
+   "picture": "In basketball, the defending team guards its opponents over the whole court, not only near its own basket. Every player presses at once.",
+   "adds": "Urgency from the top. Everyone drops other work. The effort is tiring and lasts a short time.",
+   "plain": "all-out effort",
+   "specificity": "high"
+  },
+  {
+   "id": "BIZ-002",
+   "term": "grandfathered",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Allowed to stay on the old rules"
+    },
+    {
+     "k": "trap",
+     "t": "Marked as old and due for removal"
+    },
+    {
+     "k": "distractor",
+     "t": "Approved early by the account owner"
+    }
+   ],
+   "sentence": "The new price starts in March. Accounts on the 2022 plan are grandfathered, so leave them out of the price notice. They renew as usual.",
+   "from": "US voting laws, 1890s",
+   "picture": "Americans meet the word in leases and phone plans: a new rule arrives and people already inside keep the old one. It comes from Southern voting laws of about 1900, which excused a man from new voting tests if his grandfather had voted.",
+   "adds": "The door is closed to newcomers. The laws were built to keep Black voters out, and this history is the reason many teams now say 'legacy'.",
+   "plain": "exempt under the old rules",
+   "specificity": "low"
+  },
+  {
+   "id": "BIZ-030",
+   "term": "hockey stick",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Flat at first, then a sharp rise"
+    },
+    {
+     "k": "trap",
+     "t": "Mostly steady, with a small late change"
+    },
+    {
+     "k": "distractor",
+     "t": "Up and down with each season"
+    }
+   ],
+   "sentence": "Their signup forecast is a hockey stick. If they are right, the servers we size for this year will be far too small next year.",
+   "from": "Ice hockey",
+   "picture": "An ice hockey stick laid on its side: a flat blade, then a long shaft rising at a sharp angle.",
+   "adds": "Listeners hear doubt. Every startup forecast shows this shape and few come true. The shape is flat then steep, not a smooth curve.",
+   "plain": "flat, then sharp growth",
+   "specificity": "low"
+  },
+  {
+   "id": "FRONTIER-002",
+   "term": "bug bounty",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Rewards paid to outsiders who report flaws"
+    },
+    {
+     "k": "trap",
+     "t": "A large pile of open defects"
+    },
+    {
+     "k": "distractor",
+     "t": "A fixed week for fixing defects"
+    }
+   ],
+   "sentence": "Before we launch the payment API, I want a bug bounty in place. Our own testers know the code too well to see everything.",
+   "from": "Wild West wanted posters",
+   "picture": "A wanted poster in the Old West. It offers cash to anyone who brings in the outlaw.",
+   "adds": "The hunters are outsiders, not staff. Anyone is free to try, and payment comes only on delivery. In software only the scope and the prices are posted. The bug itself is unknown until found.",
+   "plain": "vulnerability reward program",
+   "specificity": "low"
+  },
+  {
+   "id": "FOOD-025",
+   "term": "pizza box",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A thin, flat server or network switch"
+    },
+    {
+     "k": "trap",
+     "t": "A cheap fix, thrown away after use"
+    },
+    {
+     "k": "distractor",
+     "t": "A spare device kept ready on site"
+    }
+   ],
+   "sentence": "Each branch office has one small rack with little free space. A pizza box will fit there, so we do not need the large modular unit.",
+   "from": "Delivered pizza",
+   "picture": "The flat, square cardboard box a delivered pizza arrives in. Wide, thin, and much the same size from every shop.",
+   "adds": "Small, cheap, fixed, and easy to stack. The opposite of a large chassis with swappable cards.",
+   "plain": "1U fixed-configuration device",
+   "specificity": "low"
+  },
+  {
+   "id": "MIL-036",
+   "term": "red team",
+   "role": "study",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "People we authorize to attack our system"
+    },
+    {
+     "k": "trap",
+     "t": "One of our delivery squads, named by color"
+    },
+    {
+     "k": "distractor",
+     "t": "The group on call for urgent incidents"
+    }
+   ],
+   "sentence": "The red team spent two weeks on the login service and got in twice. We need both issues fixed before the launch date.",
+   "from": "Cold War war games",
+   "picture": "A US military war game from the Cold War. Blue is the home side. Red plays the Soviet enemy and attacks.",
+   "adds": "The attack is friendly and authorized. Everyone expects it to succeed somewhere. A finding is good news, not an accusation.",
+   "plain": "adversarial testing team",
+   "specificity": "low"
+  },
+  {
+   "id": "HACK-001",
+   "term": "duck typing",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Anything with the right behavior is accepted"
+    },
+    {
+     "k": "trap",
+     "t": "Leave out type declarations to move faster"
+    },
+    {
+     "k": "distractor",
+     "t": "Convert values to another type on demand"
+    }
+   ],
+   "sentence": "The exporter relies on duck typing, so your new report class needs no base class. Give it a write method and a close method.",
+   "from": "Folk saying, US origin",
+   "picture": "A saying of American origin, now common in English: if it walks like a duck and quacks like a duck, it is a duck.",
+   "adds": "Judge by behavior, not by label. The phrase is a joke and signals a relaxed, practical attitude.",
+   "plain": "behavior-based typing",
+   "specificity": "low"
+  },
+  {
+   "id": "AI-007",
+   "term": "picks and shovels",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Selling supplies that every competitor must buy"
+    },
+    {
+     "k": "trap",
+     "t": "The hard basic groundwork done by hand"
+    },
+    {
+     "k": "distractor",
+     "t": "Small features added between major releases"
+    }
+   ],
+   "sentence": "We decided not to train our own model. Our business is picks and shovels, so we earn the same whichever lab wins.",
+   "from": "California Gold Rush",
+   "picture": "The California Gold Rush of 1849. Most miners found little gold. The shopkeepers who sold them picks and shovels grew rich.",
+   "adds": "A knowing claim: most diggers lose and the supplier wins. Lower risk than joining the race. Investor talk, used for every technology boom.",
+   "plain": "infrastructure suppliers",
+   "specificity": "medium"
+  },
+  {
+   "id": "CAR-007",
+   "term": "bottleneck",
+   "role": "control",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "The slowest step, which limits everything else"
+    },
+    {
+     "k": "trap",
+     "t": "A complete block where all work stops"
+    },
+    {
+     "k": "distractor",
+     "t": "An early sign of a coming failure"
+    }
+   ],
+   "sentence": "Code review is our bottleneck. Features are built in two days and then wait five more for one of our two reviewers.",
+   "from": "Bottle neck",
+   "picture": "The narrow neck of a bottle. Liquid pours out only as fast as the neck allows.",
+   "adds": "Widening any other part does not help. Calling a person a bottleneck is a criticism of their pace.",
+   "plain": "limiting step",
+   "specificity": "high"
+  },
+  {
+   "id": "FOOD-009",
+   "term": "cherry-pick",
+   "role": "control",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Take only a few chosen items"
+    },
+    {
+     "k": "trap",
+     "t": "Collect everything once it is ready"
+    },
+    {
+     "k": "distractor",
+     "t": "Test each change one more time"
+    }
+   ],
+   "sentence": "We will not merge the whole branch before Friday. I will cherry-pick the two payment fixes into the release and the rest waits.",
+   "from": "Fruit picking",
+   "picture": "A person at a fruit tree picks the best cherries one by one and leaves the others.",
+   "adds": "Outside git the word is an accusation of biased selection. Inside git it is neutral and names a command.",
+   "plain": "select specific commits",
+   "specificity": "high"
+  },
+  {
+   "id": "MIL-001",
+   "term": "blast radius",
+   "role": "control",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "How far damage from one failure spreads"
+    },
+    {
+     "k": "trap",
+     "t": "The size of a sudden jump in traffic"
+    },
+    {
+     "k": "distractor",
+     "t": "The distance between two data centers"
+    }
+   ],
+   "sentence": "With every customer on one database, the blast radius is too big. I would split them by region, so one bad update reaches fewer people.",
+   "from": "Explosions",
+   "picture": "An explosion. Damage spreads outward from one point, and closer is worse.",
+   "adds": "Engineers say it calmly, as a planning term. The size is estimated before anything fails. No nuclear or Cold War link is documented.",
+   "plain": "impact scope",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-036",
+   "term": "move the goalposts",
+   "role": "control",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Change the agreed target after work starts"
+    },
+    {
+     "k": "trap",
+     "t": "Push the deadline out to a later date"
+    },
+    {
+     "k": "distractor",
+     "t": "Bring more people onto the project"
+    }
+   ],
+   "sentence": "In June we agreed on a two second page load, and your team met it. Asking for one second now would move the goalposts.",
+   "from": "Football",
+   "picture": "A playing field with a goal at each end. Someone shifts the goal after the game has started, so a good shot now misses.",
+   "adds": "An accusation of unfairness, not a neutral report of changed scope. The one who controls the field does it.",
+   "plain": "change the agreed target midway",
+   "specificity": "high"
+  },
+  {
+   "id": "MIL-032",
+   "term": "post-mortem",
+   "role": "control",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A review of what went wrong and why"
+    },
+    {
+     "k": "trap",
+     "t": "Formally closing a project after it failed"
+    },
+    {
+     "k": "distractor",
+     "t": "A handover meeting before the next phase"
+    }
+   ],
+   "sentence": "Service has been back since 9 a.m. I will send the post-mortem by Thursday, with the timeline and the two changes we are making.",
+   "from": "Medicine",
+   "picture": "A doctor examines a body after death to find the cause.",
+   "adds": "In engineering the word is routine and blameless, not grim. It comes too late for this failure and helps prevent the next. Literal readers find it morbid.",
+   "plain": "incident review",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-005",
+   "term": "Hail Mary",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Make one last attempt that is unlikely to work"
+    },
+    {
+     "k": "trap",
+     "t": "Wait and hope the problem fixes itself"
+    },
+    {
+     "k": "distractor",
+     "t": "Ask a senior person to approve it"
+    }
+   ],
+   "sentence": "The migration failed twice and we go live tomorrow. Rewriting the import script tonight is a Hail Mary, but I think we should do it.",
+   "from": "American football",
+   "picture": "The final seconds of a football game. The losing team throws one very long pass toward the end zone and hopes someone catches it.",
+   "adds": "Everyone knows the chance is poor, so nobody blames you if it fails. It also says nothing else is left to try.",
+   "plain": "last-resort attempt",
+   "specificity": "medium"
+  },
+  {
+   "id": "SPORTS-057",
+   "term": "touch base",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Have a short conversation to check in"
+    },
+    {
+     "k": "trap",
+     "t": "Meet in person at the main office"
+    },
+    {
+     "k": "distractor",
+     "t": "Send the final signed document over"
+    }
+   ],
+   "sentence": "I am traveling all week and have no news on the budget yet. Let's touch base on Thursday, it will only take a few minutes.",
+   "from": "Baseball",
+   "picture": "A baseball runner must put a foot on each base while running around the field. The contact lasts a moment, then the runner moves on.",
+   "adds": "Light and low commitment. A quick word to stay in contact, not a full meeting with an agenda.",
+   "plain": "check in briefly",
+   "specificity": "low"
+  },
+  {
+   "id": "SPORTS-050",
+   "term": "struck out",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Tried and failed to get a result"
+    },
+    {
+     "k": "trap",
+     "t": "Removed the item from the plan entirely"
+    },
+    {
+     "k": "distractor",
+     "t": "Finished the work ahead of schedule"
+    }
+   ],
+   "sentence": "We asked three vendors about the payment API and struck out each time. Now we plan to build it ourselves.",
+   "from": "Baseball",
+   "picture": "A baseball batter gets three strikes and the turn at bat is over. The batter walks back to the bench with nothing.",
+   "adds": "You had fair tries and none worked. It is said lightly, with little shame, because it happens to every batter.",
+   "plain": "fail to get a result",
+   "specificity": "medium"
+  },
+  {
+   "id": "BIZ-016",
+   "term": "dogfooding",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Using our own product inside the company"
+    },
+    {
+     "k": "trap",
+     "t": "Doing the unpleasant tasks nobody else wants"
+    },
+    {
+     "k": "distractor",
+     "t": "Testing the product with a few customers"
+    }
+   ],
+   "sentence": "We have been dogfooding the new expense tool for a month. Finance found most of these bugs before any customer saw it.",
+   "from": "American tech slang",
+   "picture": "A pet food maker so sure of the product that the owner feeds it to his own dogs, as in a 1970s American TV advert. Microsoft staff turned it into 'eat our own dog food' in 1988.",
+   "adds": "A point of pride with a self-mocking tone. The company shows confidence in the product and suffers from its flaws before customers do.",
+   "plain": "internal use of our own product",
+   "specificity": "low"
+  },
+  {
+   "id": "HOUSE-003",
+   "term": "lint",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Automatically check code for small style mistakes"
+    },
+    {
+     "k": "trap",
+     "t": "Delete old files nobody uses anymore"
+    },
+    {
+     "k": "distractor",
+     "t": "Combine several code changes into one"
+    }
+   ],
+   "sentence": "Please lint your branch before you open the pull request. Last time the reviewer spent an hour on spacing and missing semicolons.",
+   "from": "Fluff on clothes",
+   "picture": "Small bits of fluff on clothes. In an American home the dryer has a lint screen, and you clean the fluff off it after every load.",
+   "adds": "Lint is minor by definition. Each bit is harmless, it builds up unnoticed, and you clear it as routine. A lint warning is not a bug.",
+   "plain": "code style checker",
+   "specificity": "medium"
+  },
+  {
+   "id": "CAR-017",
+   "term": "kick the tires",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Try it out briefly before deciding"
+    },
+    {
+     "k": "trap",
+     "t": "Complain about a tool that keeps failing"
+    },
+    {
+     "k": "distractor",
+     "t": "Compare its price against other vendors"
+    }
+   ],
+   "sentence": "We are not ready to sign yet. Give my team access for two weeks to kick the tires, then we talk about price.",
+   "from": "American car buying",
+   "picture": "A buyer walks around a used car at a dealer's lot and kicks the tires to judge it before paying.",
+   "adds": "The check is quick and shallow, done by the buyer with no promise to buy. A tire kicker is also someone who looks and never buys.",
+   "plain": "try it out first",
+   "specificity": "low"
+  },
+  {
+   "id": "FOOD-019",
+   "term": "meat and potatoes",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "The basic core part of the work"
+    },
+    {
+     "k": "trap",
+     "t": "The boring routine tasks nobody enjoys"
+    },
+    {
+     "k": "distractor",
+     "t": "The parts already finished and tested"
+    }
+   ],
+   "sentence": "Login, search and checkout are the meat and potatoes of this release. Dark mode and animations wait until those three are solid.",
+   "from": "American home dinner",
+   "picture": "A plain American dinner plate: a piece of meat and a pile of potatoes. Filling, no decoration.",
+   "adds": "The phrase praises the plain part. It is what people came for, and it matters more than the extras.",
+   "plain": "core features",
+   "specificity": "low"
+  },
+  {
+   "id": "MIL-021",
+   "term": "forward deploy",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Place our engineers on site with the customer"
+    },
+    {
+     "k": "trap",
+     "t": "Release the next version ahead of schedule"
+    },
+    {
+     "k": "distractor",
+     "t": "Run the old and new systems together"
+    }
+   ],
+   "sentence": "Their data team is small and the integration is hard. I want to forward deploy two of our engineers until launch.",
+   "from": "US military doctrine",
+   "picture": "Troops stationed at a base far from home, close to where the fighting is expected, ready to act fast.",
+   "adds": "Borrowed military prestige. The customer site is framed as the front line, and the engineer as someone sent where the action is.",
+   "plain": "embed with the customer",
+   "specificity": "low"
+  },
+  {
+   "id": "AI-001",
+   "term": "multi-armed bandit",
+   "role": "study",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A method testing options and favoring the best"
+    },
+    {
+     "k": "trap",
+     "t": "An attack hitting many systems at once"
+    },
+    {
+     "k": "distractor",
+     "t": "A model predicting which users will leave"
+    }
+   ],
+   "sentence": "For the checkout button I would use a multi-armed bandit with the four designs. We lose fewer sales while we learn which one works.",
+   "from": "Casino slot machines",
+   "picture": "A row of slot machines. Each one is a one-armed bandit: you pull the lever, and it usually takes your money.",
+   "adds": "Every pull costs you. Each machine pays at its own hidden rate, and you learn the rates only by spending pulls on poor machines.",
+   "plain": "adaptive testing of options",
+   "specificity": "low"
+  },
+  {
+   "id": "AI-008",
+   "term": "Sputnik moment",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A rival's surprise lead forcing us to react"
+    },
+    {
+     "k": "trap",
+     "t": "A big first achievement for our team"
+    },
+    {
+     "k": "distractor",
+     "t": "A product launch failing in public view"
+    }
+   ],
+   "sentence": "Our competitor's new model was a Sputnik moment for our board. Within a week the board doubled the research budget and stopped two other projects.",
+   "from": "1957 Space Race",
+   "picture": "October 1957. Americans learn the Soviet Union put the first satellite in orbit before them. Shock, then a huge national effort to catch up.",
+   "adds": "Fear and hurt pride, seen from the losing side. It also carries a call for a large, fast spend to catch up.",
+   "plain": "competitive shock",
+   "specificity": "medium"
+  },
+  {
+   "id": "HOUSE-004",
+   "term": "circuit breaker",
+   "role": "control",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A guard stopping calls to a failing service"
+    },
+    {
+     "k": "trap",
+     "t": "A switch shutting the whole system down"
+    },
+    {
+     "k": "distractor",
+     "t": "A scheduled pause between two release cycles"
+    }
+   ],
+   "sentence": "The payment provider was timing out and every request waited thirty seconds. With a circuit breaker we would have returned an error at once instead.",
+   "from": "Household electrics",
+   "picture": "The switch in a home electrical panel. It trips on overload and cuts the power until someone resets it.",
+   "adds": "A tripped breaker means the protection worked. It cuts one connection to save the rest, and it stays off until a reset.",
+   "plain": "automatic cutoff for failing calls",
+   "specificity": "high"
+  },
+  {
+   "id": "FOOD-021",
+   "term": "spaghetti code",
+   "role": "control",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Tangled code with logic hard to follow"
+    },
+    {
+     "k": "trap",
+     "t": "Very long files with too many lines"
+    },
+    {
+     "k": "distractor",
+     "t": "Code copied from an outside open project"
+    }
+   ],
+   "sentence": "I would not add features to the billing module yet. It is spaghetti code, and every small change breaks something in another place.",
+   "from": "Pasta",
+   "picture": "A plate of cooked spaghetti. The strands are tangled, with no start or end in sight. Pull one and the rest moves.",
+   "adds": "An insult to the code and, by extension, to its author. It also warns of hidden links between parts.",
+   "plain": "tangled code",
+   "specificity": "high"
+  },
+  {
+   "id": "BIZ-035",
+   "term": "moat",
+   "role": "control",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "An advantage competitors find hard to copy"
+    },
+    {
+     "k": "trap",
+     "t": "A security barrier around the internal network"
+    },
+    {
+     "k": "distractor",
+     "t": "A large cash reserve for slow quarters"
+    }
+   ],
+   "sentence": "Anyone can build this feature in a month. Our moat is the ten years of customer data, and no new company has it.",
+   "from": "Medieval castles",
+   "picture": "A wide ditch of water around a castle. Attackers must cross it before they reach the walls.",
+   "adds": "Built on purpose, and wider is safer. In business the word signals investor thinking in the style of Warren Buffett.",
+   "plain": "lasting competitive advantage",
+   "specificity": "medium"
+  },
+  {
+   "id": "SPORTS-041",
+   "term": "par for the course",
+   "role": "control",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "What you would normally expect to happen"
+    },
+    {
+     "k": "trap",
+     "t": "On schedule and matching the plan"
+    },
+    {
+     "k": "distractor",
+     "t": "Better than the team had hoped"
+    }
+   ],
+   "sentence": "The vendor sent the files two days late again. It is par for the course with them, so I added extra days to the plan.",
+   "from": "Golf",
+   "picture": "Each golf course has a par: the number of strokes a good player is expected to need.",
+   "adds": "Often said with a sigh. The result is poor, and everyone saw it coming.",
+   "plain": "as expected",
+   "specificity": "medium"
+  },
+  {
+   "id": "FOOD-017",
+   "term": "hot potato",
+   "role": "control",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A problem nobody wants to be responsible for"
+    },
+    {
+     "k": "trap",
+     "t": "An urgent task needing attention right now"
+    },
+    {
+     "k": "distractor",
+     "t": "A small fix needing very little effort"
+    }
+   ],
+   "sentence": "The ticket about the old billing reports became a hot potato. It moved between three teams in one week, and nobody started work on it.",
+   "from": "Children's game",
+   "picture": "A potato too hot to hold. Each person throws it to the next as fast as possible, and the last one holding it gets burned.",
+   "adds": "People are dodging responsibility. Whoever holds the issue last takes the damage.",
+   "plain": "issue nobody wants to own",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-008",
+   "term": "ballpark figure",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A rough number, good enough for planning"
+    },
+    {
+     "k": "trap",
+     "t": "The total number for the whole site"
+    },
+    {
+     "k": "distractor",
+     "t": "The number from last year's budget"
+    }
+   ],
+   "sentence": "We are still deciding the scope. Send me a ballpark figure for the migration so I can talk to my director this week.",
+   "from": "Baseball",
+   "picture": "A baseball stadium. A number inside the ballpark is somewhere within the stadium walls, so it is within range.",
+   "adds": "Nobody holds you to it. Asking for one signals low pressure and no commitment yet.",
+   "plain": "rough estimate",
+   "specificity": "low"
+  },
+  {
+   "id": "SPORTS-049",
+   "term": "step up to the plate",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Take on a hard job when needed"
+    },
+    {
+     "k": "trap",
+     "t": "Come forward and claim your share"
+    },
+    {
+     "k": "distractor",
+     "t": "Present your work to the whole team"
+    }
+   ],
+   "sentence": "The migration has been stuck for a month and nobody wants it. I need one of your leads to step up to the plate.",
+   "from": "Baseball",
+   "picture": "A batter walks alone to home plate to face the pitcher. The whole stadium watches that one player.",
+   "adds": "It is your turn and you act alone, in public. It praises the person who volunteers when others held back.",
+   "plain": "take responsibility",
+   "specificity": "medium"
+  },
+  {
+   "id": "SPORTS-013",
+   "term": "cover all the bases",
+   "role": "study",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Prepare for every case that might happen"
+    },
+    {
+     "k": "trap",
+     "t": "Protect every site the company runs"
+    },
+    {
+     "k": "distractor",
+     "t": "Finish every task left on the list"
+    }
+   ],
+   "sentence": "Before we approve the design, I want to cover all the bases. What happens if the payment service is down, or the user loses connection?",
+   "from": "Baseball",
+   "picture": "A baseball field with four bases. The defending team keeps a player near each one, so no runner reaches a base unguarded.",
+   "adds": "No gap left open. Often said defensively: the speaker wants protection from blame as much as thoroughness.",
+   "plain": "prepare for every case",
+   "specificity": "medium"
+  },
+  {
+   "id": "BIZ-017",
+   "term": "drink the Kool-Aid",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Believe in something without asking questions"
+    },
+    {
+     "k": "trap",
+     "t": "Join the team for a social break"
+    },
+    {
+     "k": "distractor",
+     "t": "Accept a small loss to keep a client"
+    }
+   ],
+   "sentence": "I like the new framework, but I don't want us to drink the Kool-Aid. Show me test results before we move everything to it.",
+   "from": "1978 Jonestown deaths",
+   "picture": "In 1978 over 900 followers of an American cult leader died at Jonestown after drinking a poisoned fruit drink. Americans remember it as Kool-Aid, a cheap powdered drink every American child knows.",
+   "adds": "An accusation of blind loyalty to a leader or company, with dark humor about a mass death. Some people find it offensive.",
+   "plain": "accept without question",
+   "specificity": "high"
+  },
+  {
+   "id": "HOUSE-006",
+   "term": "brownout",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A period of slow or partial service"
+    },
+    {
+     "k": "trap",
+     "t": "A period of team exhaustion from overwork"
+    },
+    {
+     "k": "distractor",
+     "t": "A short freeze on all code changes"
+    }
+   ],
+   "sentence": "We had a brownout on the API for forty minutes on Tuesday. Most customers did not notice, but a few reported timeouts.",
+   "from": "Electric power grid",
+   "picture": "The power company lowers the voltage on a hot day. The lights at home go dim but do not go out.",
+   "adds": "The lesser sibling of a blackout, so the scale comes for free. Partial, sometimes done on purpose to avoid a full failure, and a warning sign.",
+   "plain": "partial outage",
+   "specificity": "medium"
+  },
+  {
+   "id": "CAR-024",
+   "term": "under the hood",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "In the inner workings users never see"
+    },
+    {
+     "k": "trap",
+     "t": "Done in secret, without telling anyone"
+    },
+    {
+     "k": "distractor",
+     "t": "Owned and controlled by a single team"
+    }
+   ],
+   "sentence": "As we agreed last month, we replaced the whole storage layer under the hood. The screens look the same as before.",
+   "from": "American car engine",
+   "picture": "The metal cover over a car engine, called a bonnet in British English. You lift it to see the engine.",
+   "adds": "The outside stays simple and the driver need not look. Looking under the hood signals hands-on skill, the habit of the home mechanic.",
+   "plain": "internally",
+   "specificity": "low"
+  },
+  {
+   "id": "AI-016",
+   "term": "secret sauce",
+   "role": "study",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "The special method behind a product's success"
+    },
+    {
+     "k": "trap",
+     "t": "Information that staff must keep confidential"
+    },
+    {
+     "k": "distractor",
+     "t": "A quick fix that hides a deeper problem"
+    }
+   ],
+   "sentence": "Every vendor uses the same data. They say the ranking model is their secret sauce, and I want proof before we sign.",
+   "from": "Fast-food burger sauce",
+   "picture": "The sauce on a fast-food burger. The chain advertises the recipe as secret, and rivals try to copy it.",
+   "adds": "One hidden ingredient makes the whole difference. Often ironic: it hints the secret is small or mostly marketing.",
+   "plain": "proprietary method",
+   "specificity": "low"
+  },
+  {
+   "id": "MIL-035",
+   "term": "recon",
+   "role": "study",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Look around first and gather information"
+    },
+    {
+     "k": "trap",
+     "t": "Match two sets of records for errors"
+    },
+    {
+     "k": "distractor",
+     "t": "Hold a short meeting to agree on scope"
+    }
+   ],
+   "sentence": "Before we estimate anything, let's do some recon on their old mobile app. Nobody on our side has seen the code yet.",
+   "from": "US military slang",
+   "picture": "A small group of soldiers goes ahead quietly to look at the ground before the main force moves. Short for reconnaissance. British and Canadian speakers say recce.",
+   "adds": "Look before you act, quietly and ahead of the main work. It sounds like a soldier or a gamer: casual, with some swagger. In finance teams recon also means reconciliation, the matching of two sets of records. It is a separate word with the same spelling.",
+   "plain": "early investigation",
+   "specificity": "low"
+  },
+  {
+   "id": "AI-002",
+   "term": "nerfed",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Made weaker than it was before"
+    },
+    {
+     "k": "trap",
+     "t": "Made too technical for normal users"
+    },
+    {
+     "k": "distractor",
+     "t": "Renamed and moved to a new menu"
+    }
+   ],
+   "sentence": "My team says the export tool got nerfed in the last release. Big files that worked before now fail. Was that a decision on your side?",
+   "from": "Nerf foam toys",
+   "picture": "Nerf is an American brand of foam toy guns and balls, built soft so children can play indoors and nobody gets hurt. Online game players turned the brand into a verb.",
+   "adds": "A complaint. The user feels cheated of the stronger version and suspects the maker did it on purpose, with or without proof.",
+   "plain": "weakened",
+   "specificity": "low"
+  },
+  {
+   "id": "AI-015",
+   "term": "whack-a-mole",
+   "role": "study",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Fixing problems while new ones keep appearing"
+    },
+    {
+     "k": "trap",
+     "t": "Using heavy force on a tiny problem"
+    },
+    {
+     "k": "distractor",
+     "t": "Testing each part alone before joining them"
+    }
+   ],
+   "sentence": "The login errors feel like whack-a-mole to me. Can we stop and spend a week on what is behind them?",
+   "from": "Arcade game",
+   "picture": "An arcade game. Toy moles pop up from holes and you hit each one with a soft hammer, and another pops up at once. The game began in Japan. The name is American.",
+   "adds": "No end in sight, and the cause stays below the surface. Weary humor: the speaker admits the method is futile.",
+   "plain": "endless one-by-one fixing",
+   "specificity": "low"
+  },
+  {
+   "id": "CYBER-001",
+   "term": "honeypot",
+   "role": "control",
+   "theme": "security",
+   "options": [
+    {
+     "k": "correct",
+     "t": "A fake system set up to attract attackers"
+    },
+    {
+     "k": "trap",
+     "t": "A store of valuable data attackers want"
+    },
+    {
+     "k": "distractor",
+     "t": "A shared account used for testing logins"
+    }
+   ],
+   "sentence": "We put a honeypot on the network last quarter. Nothing real is stored on it, and it already recorded two break-in attempts.",
+   "from": "Honey as bait",
+   "picture": "A pot of honey left out to draw a bear or insects. The same bait picture sits behind the spy term honey trap, common in British use.",
+   "adds": "The trap exists to watch the intruder, not only to stop one. The visitor is exposed by coming.",
+   "plain": "decoy system",
+   "specificity": "medium"
+  },
+  {
+   "id": "TRADE-012",
+   "term": "scaffolding",
+   "role": "control",
+   "theme": "engineering",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Basic starter code to build the rest on"
+    },
+    {
+     "k": "trap",
+     "t": "Extra hardware that holds the system up"
+    },
+    {
+     "k": "distractor",
+     "t": "The written plan for the release dates"
+    }
+   ],
+   "sentence": "We have the scaffolding for the new service in the repository now. Next week we start writing the real features.",
+   "from": "Building sites",
+   "picture": "The frame of poles and boards put up around a building while people work on it.",
+   "adds": "Put up first and not the finished building. Scaffolded code is a starting point, though teams often keep it.",
+   "plain": "generated starter code",
+   "specificity": "high"
+  },
+  {
+   "id": "BIZ-010",
+   "term": "burn rate",
+   "role": "control",
+   "theme": "business",
+   "options": [
+    {
+     "k": "correct",
+     "t": "How fast the company spends its cash"
+    },
+    {
+     "k": "trap",
+     "t": "How fast the team is wearing out"
+    },
+    {
+     "k": "distractor",
+     "t": "How often releases fail in production"
+    }
+   ],
+   "sentence": "At our current burn rate we have about nine months left, so the bigger contract has to wait until the next funding round.",
+   "from": "Fire and fuel",
+   "picture": "A fire or an engine using up a fixed supply of fuel at a steady pace. When the fuel is gone, everything stops.",
+   "adds": "The supply is finite and a clock is running. In startups a high burn rate is sometimes a boast about ambition, not only a warning.",
+   "plain": "monthly net spending",
+   "specificity": "high"
+  },
+  {
+   "id": "SPORTS-038",
+   "term": "on the ropes",
+   "role": "control",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "In serious trouble and close to failing"
+    },
+    {
+     "k": "trap",
+     "t": "Safely secured, with a backup in place"
+    },
+    {
+     "k": "distractor",
+     "t": "Waiting on a decision from another team"
+    }
+   ],
+   "sentence": "Honestly, the project was on the ropes in March. The two new engineers you sent are the reason we will still ship.",
+   "from": "Boxing",
+   "picture": "A boxer pushed back against the ropes of the ring, taking punches with no room to move.",
+   "adds": "Defeat looks close, yet the fight is not over. A recovery is still possible.",
+   "plain": "in serious trouble",
+   "specificity": "medium"
+  },
+  {
+   "id": "CAR-006",
+   "term": "backseat driver",
+   "role": "control",
+   "theme": "meetings",
+   "options": [
+    {
+     "k": "correct",
+     "t": "Someone who directs work they don't own"
+    },
+    {
+     "k": "trap",
+     "t": "Someone who stays quiet and lets others lead"
+    },
+    {
+     "k": "distractor",
+     "t": "Someone who joins the project very late"
+    }
+   ],
+   "sentence": "I don't want to be a backseat driver on this. It's your team's design, so tell me if my comments get too much.",
+   "from": "Car passengers",
+   "picture": "A passenger in the rear seat keeps telling the driver how to drive.",
+   "adds": "It is an insult aimed at the adviser, not the driver. The adviser gives orders without holding the wheel or owning the result. This differs from a micromanager, who holds authority over the work.",
+   "plain": "unrequested adviser",
+   "specificity": "high"
+  }
+ ]
+}

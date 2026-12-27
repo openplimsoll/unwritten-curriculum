@@ -139,6 +139,10 @@ Each row gets a decision: validate, candidate, or reject with a reason. Correcte
 
 `data/agent-review.csv` holds the doubts an automated first pass raised on every row. The workbook shows them on a separate sheet so reviewers answer first.
 
+## The Study
+
+An invite-only page measures the gap the paper describes. Each participant gets a private link, picks a topic, and answers for a few words: once from the word alone, once with a sentence. Setup, commands, and open questions are in [study/README.md](study/README.md). Demo: https://openplimsoll.github.io/unwritten-curriculum/study/#demo
+
 ## Run It Locally
 
 ```bash

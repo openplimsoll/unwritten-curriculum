@@ -1,0 +1,997 @@
+{
+ "reviews": [
+  {
+   "lens": "database security",
+   "verdict": "No critical hole found. The core lockdown is sound: RLS is on with no policies, table rights are revoked from anon and authenticated, the internal helper is revoked from public, anon and authenticated, and the four entry functions are revoked from public and granted explicitly. That is the right pattern for Supabase roles. The revoke/grant syntax for several functions is valid, gen_random_uuid is built into Postgres 13+, the invalid and disabled token errors are identical, and 144-bit tokens make guessing and timing attacks pointless. One invite reaches only its own rows. The export reads no label and no token, and the service key is never printed or put in a URL; .env is git-ignored.\n\nThree things to fix before sending links: (1) the functions accept any JSON shape and any term_id, so one invited person with curl can crash the export or pollute it; (2) the file relies on Supabase's implicit default grants for service_role, which may be absent on a fresh project and would stop study.py from working; (3) a stale read in study__invite lets concurrent first opens create an orphan participant. The rest is polish. I did not run the SQL against a live Supabase project; findings come from reading the files.",
+   "findings": [
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "study_start (line 101), study_trial (lines 121-130), study_profile (line 144); consumed by scripts/study.py export() lines 127-136",
+     "problem": "The functions check only byte length. Any holder of one valid invite can POST any JSON type and any values with curl. Verified consequences: (a) p_payload or p_profile sent as a JSON string or non-empty array passes the size check, then export() calls pay.get / prof.get on a str or list and crashes with AttributeError, so one participant blocks the export for everyone; payload.order sent as a list of numbers crashes ' '.join the same way. (b) p_term_id is not checked against anything, so up to 200 invented term ids land in trials.csv. (c) bare/ctx/knew/heard and the seven profile answers accept free text up to the size cap, including cells starting with = + - @, which go straight into published CSVs (spreadsheet formula injection). The saves are write-once (on conflict do nothing, profile is null), so bad rows cannot be corrected by the participant afterwards.",
+     "concrete_fix": "In SQL add: `if jsonb_typeof(p_payload) <> 'object' then raise exception 'bad_shape' ...` in study_trial, the same for p_profile in study_profile and p_meta in study_start; `if p_term_id is null or p_term_id !~ '^[A-Za-z0-9_-]{1,20}$' then raise exception 'bad_term'`; check `p_position between 0 and 500`; check `jsonb_typeof(p_payload->'order') = 'array'`. In study.py export(): treat non-dict payload/profile/meta as {} (`pay = pay if isinstance(pay, dict) else {}`), build option_order with `' '.join(str(x) for x in order) if isinstance(order, list) else ''`, coerce every exported value to str, and prefix a single quote to any cell starting with = + - @. Optionally have export drop trials whose term_id is not in items.json and report the count."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "line 51 and lines 153-157 (grants); used by scripts/study.py call() via /rest/v1/study_invites, study_participants, study_trials",
+     "problem": "The file never grants anything to service_role. study.py reads and writes the three tables through PostgREST as service_role, which bypasses RLS but still needs table privileges. This works only where Supabase's default privileges auto-grant new public tables to service_role. Supabase has been removing automatic Data API exposure for new public tables on newer projects; on such a project every study.py command fails with 42501 permission denied, and the author finds out only when he tries to create the first invite. I could not confirm the behaviour of the author's project from the files, so treat this as a likely failure on a fresh project, cheap to rule out.",
+     "concrete_fix": "Add after line 51: `grant usage on schema public to anon, authenticated, service_role;` and `grant select, insert, update, delete on study_invites, study_participants, study_trials to service_role;` (the identity column needs no separate sequence grant). Keep the anon/authenticated revoke. After running the file, verify with `python3 scripts/study.py list` and with an anon-key GET on /rest/v1/study_invites, which must return a permission error or an empty result."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "study__invite lines 62-69, study_start lines 98-107",
+     "problem": "study__invite reads the invite row first (line 62) and locks it only afterwards with the UPDATE (line 66), then returns the earlier, stale copy. Two study_start calls for one token that overlap (link opened on phone and laptop, or a retry while the first request is still in flight) both see participant_id null and both insert a study_participants row. The second `update ... where participant_id is null` matches nothing, so its row stays as an orphan with no trials and no profile. export() writes every participants row, so the published participant count is inflated. The same stale read lets the 200-row cap in study_trial be exceeded slightly under concurrency.",
+     "concrete_fix": "Replace lines 62-69 with one locking statement that returns the fresh row: `update study_invites set last_seen = now(), first_opened = coalesce(first_opened, now()) where token = p_token and not disabled returning * into inv; if not found then raise exception 'invalid_invite' using errcode = 'P0001'; end if; return inv;`. The row lock is then held for the rest of the calling function, which serialises study_start per token. Also make export() skip participants with zero trials."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "study_trial line 129 (insert), table constraints lines 38-41",
+     "problem": "A null p_term_id (left(null, 20) is null) hits the NOT NULL constraint, and an out-of-range value hits other constraints. Postgres raises 23502/23503/23514 with a DETAIL line 'Failing row contains (...)' which PostgREST returns in the `details` field. That row includes the internal participant_id uuid, which the design intends never to leave the database. Only the token holder sees their own id, so impact is low. The page also treats these errors as a network failure and loops on 'Check your connection. Try again' (index.html saved(), lines 131-143).",
+     "concrete_fix": "Validate inputs before the insert (see the first finding) so constraint errors cannot occur, and wrap the insert in `exception when others then raise exception 'save_failed' using errcode = 'P0001';`. In index.html saved(), stop retrying on any P0001 message other than a network failure and show a plain 'this link has a problem, tell the author' message."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "line 21 `participant_id uuid unique` and study_trial lines 118-130",
+     "problem": "study_invites.participant_id has no foreign key. If the author deletes a participant row to honour a withdrawal (trials cascade), the invite keeps the dangling uuid. study_enter then returns status 'started', and every study_trial call fails on the trials foreign key, which the page shows as an endless connection error. study.py has no withdraw command, so a manual delete in the dashboard is the likely path.",
+     "concrete_fix": "Declare `participant_id uuid unique references study_participants(id) on delete set null`. Because the table uses create-if-not-exists, also add an idempotent `alter table study_invites drop constraint if exists study_invites_participant_fk; alter table study_invites add constraint study_invites_participant_fk foreign key (participant_id) references study_participants(id) on delete set null;`. Add a `withdraw <token>` command to study.py that deletes the participant and disables the invite."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "`security definer set search_path = public` on all five functions (lines 56, 75, 94, 114, 137)",
+     "problem": "With search_path = public and pg_temp not listed, Postgres searches pg_temp first for table names. A session able to create a temp table named study_invites would redirect the definer functions. anon cannot create temp tables through PostgREST, so this is not exploitable today; it is the standard SECURITY DEFINER hardening gap and Supabase's linter flags it.",
+     "concrete_fix": "Use `set search_path = public, pg_temp` on all five functions (or `set search_path = ''` and schema-qualify every table and function as public.study_...)."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "line 14 `create extension if not exists pgcrypto;`",
+     "problem": "Nothing in the file uses pgcrypto. gen_random_uuid() is in pg_catalog since Postgres 13. On Supabase the extension normally already sits in the `extensions` schema, so the line is a no-op; on a project where it is absent the line installs it into `public`, where its functions become callable by anon through the API.",
+     "concrete_fix": "Delete line 14."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/scripts/study.py",
+     "where": "fetch_all() lines 70-77 and listing() line 97",
+     "problem": "listing() pages study_trials with limit/offset and no order (`select=participant_id`). Postgres gives no stable order without ORDER BY, so past 1000 trials (about 18 people doing all 58 words) pages can repeat or skip rows and the per-person word counts in `list` go wrong. Separately, fetch_all stops when a page has fewer than 1000 rows; if the project's API 'Max rows' setting is below 1000, list and export silently truncate after the first page.",
+     "concrete_fix": "Change line 97 to `'select=participant_id&order=id'`. In fetch_all, loop until a page is empty (`if not page: return rows; start += len(page)`) instead of comparing with 1000."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/scripts/study.py",
+     "where": "export() lines 118-128; listing() line 107",
+     "problem": "The export holds no label and no token, as promised. Two weaker points: (a) participant ids are numbered P0001.. in created_at order and the file carries started_on, so the published file preserves the order and date people joined; with a small invited group and raised_country beside it, anyone who knows when someone took part can pick out their row. The comment calls the ids 'stable', but deleting one participant renumbers everyone after it, breaking any earlier published file. (b) `list` prints every live token next to its label; a pasted or screenshotted terminal hands out working logins.",
+     "concrete_fix": "(a) Derive the public id from the uuid instead of the row order, e.g. `'P' + hashlib.sha256((salt + p['id']).encode()).hexdigest()[:8]` with a STUDY_EXPORT_SALT kept in .env, sort the output rows by that id, and drop started_on or coarsen it to the month. (b) Print only the first 6 characters of each token in `list`, add a `--tokens` flag for the full value, and let `disable` accept a unique prefix."
+    }
+   ]
+  },
+  {
+   "lens": "page correctness",
+   "verdict": "Not ready to send links yet. index.html has two critical data-loss paths and one major double-submit bug. (1) A real invite link silently falls into demo mode and saves nothing whenever config.js is empty (as it is now in the repo) or fails to load. (2) A card is saved only after the reveal taps, so a reload or closed in-app browser loses an answered trial and later re-tests the same word after the participant has seen the answer. (3) The Next and Start buttons can be re-enabled while a save is in flight, which produces duplicate S.done entries, a skipped card or a TypeError, and position drift.\n\nChecked and found fine: all 58 sentences contain their term exactly once and the highlight regex bolds it (one cosmetic miss on \"two-pizza teams\"). No term contains a slash. No item text contains HTML special characters. Option order is the same on screens 1 and 2 and is stored in the payload. Every item has exactly the correct, trap and distractor options. Relative URLs for config.js and items.json resolve correctly because GitHub Pages redirects /study to /study/ and browsers keep the hash. The server ignores a duplicate trial for the same term, so double submits corrupt client state only.\n\nI could not test in-app browser behaviour (WhatsApp, LinkedIn, Gmail) from here. The hash finding is hardening based on reading the code, not a reproduced failure.",
+   "findings": [
+    {
+     "severity": "critical",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 99 (`const demo = hash === 'demo' || !CFG.url || !CFG.key`), line 120 (`if (demo) return { ok: true }`), line 320 (`if (demo) return welcome()` runs before the token check). Also /Users/brettleehary/mcparea/hiddencurriculam/site/public/study/config.js lines 8-9, where url and key are both empty.",
+     "problem": "Demo mode is inferred from missing config, even when a real invite token is in the URL. config.js is empty in the repo today. If it is deployed like this, or if config.js fails to load once (network blip, 404, blocked script), window.STUDY_CONFIG is undefined or empty and an invited participant completes the whole study with every rpc() returning a fake { ok: true }. Nothing is saved. The only signal is a small 'Demo. Nothing is saved.' tag. The participant's first-exposure answers are gone and cannot be collected again.",
+     "concrete_fix": "Make demo explicit only: `const demo = hash === 'demo';`. In boot(), before anything else: `if (!demo && (!CFG.url || !CFG.key)) return view('<h1>The study did not load</h1><p>Check your connection and open your link again.</p>');`. Add `onerror` on the config.js script tag, or check `window.STUDY_CONFIG === undefined`, to show the same screen. Fill url and key in config.js before sending any link. Add a check in scripts/study.py invite to refuse to print links while the deployed config.js has an empty url."
+    },
+    {
+     "severity": "critical",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "lines 246-251 (picks stored only in S.cur) and lines 259-266 (the single study_trial call happens on Next, after the reveal and both taps). Also line 252 (Skip) and boot() lines 325-328 (resume rebuilds only from saved trials).",
+     "problem": "The bare and sentence answers live only in memory until the participant taps both reveal questions and Next. If the page reloads or the in-app browser is closed on screen 2 or 3 (common in WhatsApp, LinkedIn and Gmail webviews when switching apps), the answered trial is lost and the term returns to the pool. The participant then gets the same word again after seeing its sentence, or after seeing the full reveal with the correct meaning. That second attempt is stored as a clean first exposure with no flag. This inflates 'right from the word alone' and cannot be detected in the export. 'Skip the rest of this block' on screen 1 also returns the shown word to the pool as unseen.",
+     "concrete_fix": "Save at the moment the sentence answer is picked, before rendering the reveal: call study_trial with bare, ctx, order, rt1, rt2, blur and `heard: null, knew: null`, and push to S.done then. On Next, send heard and knew in a second call. This needs a small SQL change in study/supabase.sql: replace `on conflict (participant_id, term_id) do nothing` with `do update set payload = study_trials.payload || jsonb_build_object('heard', excluded.payload->'heard', 'knew', excluded.payload->'knew') where study_trials.payload->>'heard' is null`, so the first answers are never overwritten. Also record exposure at screen 1 (for example localStorage keyed by a hash of the token, storing the term_id) and send `seen_before: true` in the payload when a term is shown a second time, so the analysis drops those trials."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 253 (`ready()` sets `n.disabled = !(S.cur.heard && S.cur.knew)`), lines 254-258 (tap handlers call ready()), lines 259-268 (#next handler). Same pattern at line 166 (consent `change` handler re-enables #go) with lines 167-172.",
+     "problem": "The disabled state of Next is the only double-submit guard, and ready() undoes it. While study_trial is in flight or the 'Try again' box is showing, tapping any heard/knew chip re-enables Next. A second click starts a second handler: S.position increments twice, the same result is pushed twice into S.done and S.block.results (scores double-count; done() hides it, totals() does not), and S.i advances twice so one card of the block is skipped. On the last card the first handler sets S.block = null in endBlock and the second throws a TypeError at `S.block.results.push`. The retry also reads S.cur lazily, so the saved heard/knew can differ from what the first click sent. On the welcome screen, unticking and reticking consent during a slow study_start re-enables Start. Two concurrent study_start calls can both see participant_id null and insert two study_participants rows, leaving an orphan participant in the export.",
+     "concrete_fix": "Add a module flag, e.g. `let busy = false;`. In #next: `if (busy) return; busy = true;`. Build the payload object once before calling saved() and reuse it on retries. Set `busy = false` after the save resolves. In ready(): `n.disabled = busy || !(S.cur.heard && S.cur.knew)`. Ignore tap clicks while busy. In welcome(): the same guard in the #go handler and `go.disabled = busy || !box.checked`. In endBlock/#next, guard with `if (!S.block) return;`. In SQL, make study_start race-safe: `select ... for update` on the invite row before inserting the participant."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 196 (theme click calls startBlock, which calls card()), lines 246-251 (pick handler re-renders immediately via card()), line 148 (view() replaces the DOM and scrolls to top).",
+     "problem": "Each click swaps the whole panel synchronously, and the next screen puts answer buttons where the previous button was. A double-tap or double-click on a block name lands its second click on a screen-1 option. A double-click on a screen-1 option can land on a screen-2 option. The result is an answer the participant never chose, recorded with rt1 or rt2 of a few hundred milliseconds. No minimum-time guard exists, so these enter the data as real answers.",
+     "concrete_fix": "Record the render time in view() (`S.shownAt = performance.now()`). In the [data-pick] handler, ignore clicks when `performance.now() - S.shownAt < 400` or when `event.detail > 1`. For this, change `on()` to pass the event: `el.addEventListener('click', (ev) => fn(el, ev))`. Keep rt1 and rt2 in the payload so the analysis can still filter fast answers."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "lines 306-307 in thanks() and lines 278-280 in endBlock().",
+     "problem": "The feedback text is wrong for low scorers. thanks() has only two branches: when the gap (ctx minus bare) is under 2 it says 'You had most meanings from the word alone. For you, these pictures were already there.' A participant with 1 of 12 from the word and 2 of 12 with the sentence gets this message. In endBlock(), `t.bare >= t.n - 1` is true for a 1-word block with 0 right (0 >= 0), which shows 'you had most meanings before the sentence arrived'. One-word blocks do happen (see the short-block finding). Telling a non-American participant the pictures 'were already there' after they missed nearly everything undermines trust in the study.",
+     "concrete_fix": "thanks(): use three branches. `gap >= 2` keeps the current text. `t.bare >= Math.ceil(t.n * 0.75)` shows the 'most meanings from the word alone' text. Otherwise show: 'Many of these words carried no meaning for you, with or without a sentence. This is the distance the study measures.' endBlock(): change the second condition to `t.n >= 3 && t.bare >= t.n - 1`, and let the fallback 'Block done: X of N...' line cover small blocks."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "lines 200-208 in startBlock(), especially line 205 (`shuffle(pick.length < 3 ? pool : pick)`). Block copy at line 160.",
+     "problem": "The short-block rule does nothing. `pick.length < 3` only holds when the pool has fewer than 3 items, and then pick already equals pool. The remainder problem it was meant to solve is unhandled. Engineering has 8 study + 5 control items in items.json: block 1 takes 4+2, block 2 takes 4+2, and block 3 is a single control word ('1 word, then choose again'). After a mid-block skip, any theme can produce a block made only of control words or of 1 to 2 words. The welcome text promises 6 words per block.",
+     "concrete_fix": "Fold a small remainder into the current block: `const rest = pool.length - pick.length; const cards = shuffle(rest > 0 && rest < 3 ? pool : pick);`. Engineering then runs as 6 + 7. Alternatively add one engineering control item to items.json to make 8 + 6, and still keep the fold rule for skip leftovers. Show the real count on the picker button (`${Math.min(n, 6)} words next`) so the block length is not a surprise."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "lines 97-98 (hash parsing and token regex). Link format in /Users/brettleehary/mcparea/hiddencurriculam/scripts/study.py line 88 (`secrets.token_urlsafe(18)`) and line 91.",
+     "problem": "The token is read only from location.hash and only at load. (a) If an app or redirector percent-encodes '#' to '%23' or drops the fragment, the participant sees the invitation gate with no way forward. I did not reproduce this in the in-app browsers. (b) token_urlsafe produces tokens which sometimes start or end with '-' or '_'. Message linkifiers sometimes cut trailing punctuation from a link. A 23-character remainder still passes the {20,64} regex and yields invalid_invite. (c) No hashchange listener: pasting a second invite link into a tab already showing the gate does not reload the page.",
+     "concrete_fix": "Accept a query fallback and decode once: `const raw = decodeURIComponent(location.hash.replace(/^#/, '') || location.search.replace(/^\\?/, ''));` then match `/(?:^|[&?#])k=([A-Za-z0-9_-]{20,64})/`. Add `window.addEventListener('hashchange', () => location.reload())`. In study.py generate alphanumeric tokens only: `''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(24))`. On the gate screen add one line: 'Copy the full link into Chrome or Safari if you opened it inside another app.'"
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "lines 131-143 in saved(), line 127 in rpc().",
+     "problem": "Every error other than invalid_invite is treated as a network failure and loops on 'Your answer did not save. Check your connection.' Server-side refusals (not_started, too_many, too_large, or a 401 from a wrong anon key) are permanent. The participant taps 'Try again' forever with a wrong explanation. The error box also has no role, and the retry gives no 'saving' feedback.",
+     "concrete_fix": "In saved(), stop retrying when the error carries an HTTP status of 4xx: set `e.status = res.status` in rpc(), then show a final message ('Something is wrong with this link. Tell the person who sent it.') and do not loop. Give the box `role=\"alert\"`. Change the button text to 'Saving.' while the retry request runs."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 86 (`<main id=\"app\" aria-live=\"polite\">`), line 148 (view() focuses the first h1/h2), line 229-230 (screen 2 renders the quote before the h2).",
+     "problem": "Screen readers get each screen twice: the live region announces the whole replaced panel and focus also moves to the heading. On screen 2, focus lands on the h2 placed after the sentence, so a screen-reader or keyboard user starts below the sentence and hears the question without the sentence the screen exists to show. The disabled Next button on screen 3 gives no reason for being disabled.",
+     "concrete_fix": "Remove aria-live from #app and rely on the focus move. Use role=\"alert\" on the error box. On screen 2, put the h2 first and the quote after it, or focus the quote (`tabindex=\"-1\"`) instead of the heading. Add a line under Next with id 'next-hint' ('Answer both questions to continue') and `aria-describedby=\"next-hint\"`."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 271 (`window.addEventListener('blur', ...)`), lines 223, 228, 248-249 (rt1, rt2).",
+     "problem": "The look-up flag depends on window blur only. On phones, switching apps or tabs fires visibilitychange and often no blur, so a participant who leaves to search the word comes back unflagged. rt1 and rt2 then include the time away. Time spent on the reveal screen is not recorded, although it shows whether the picture was read.",
+     "concrete_fix": "Add `document.addEventListener('visibilitychange', () => { if (document.hidden && S.cur && S.step < 3) S.cur.blur = true; });` and the same on 'pagehide'. Store `t2 = performance.now()` when screen 3 renders and send `rt3` (time to Next) in the payload."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 218 (mark()), with the item 'two-pizza team' in /Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json.",
+     "problem": "I ran the highlight regex against all 58 sentences. Each term is found exactly once. One cosmetic miss: for 'two-pizza team' the sentence says 'two-pizza teams' and the bold ends before the 's', so the highlight shows 'two-pizza team' followed by a plain 's'. If a later item's sentence lacks the term, mark() silently shows no highlight.",
+     "concrete_fix": "Extend the match to the end of the word: build the regex as `escaped + '[a-z]*'` with the 'i' flag. Add a build-time check (in the script which writes items.json) to fail when a term is not found exactly once in its sentence."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 193 (`data-theme=\"${th.id}\"`), line 216 (`data-pick=\"${k}\"`), line 190 (`${note}` inserted raw), line 93 (esc() does not escape the single quote).",
+     "problem": "Theme ids and option keys from items.json go into attributes unescaped. Today's items.json holds no special characters and the file is same-origin and author-controlled, so this is not exploitable now. It becomes an injection point if items.json is ever generated from community-submitted CSV rows.",
+     "concrete_fix": "Wrap both with esc(): `data-theme=\"${esc(th.id)}\"`, `data-pick=\"${esc(k)}\"`. Add `\"'\": '&#39;'` to esc(). Keep `note` as internal strings only."
+    }
+   ]
+  },
+  {
+   "lens": "participant experience",
+   "verdict": "Not ready to send as it stands, but close. I found no critical problem from the participant's side; there are ten major ones, all fixable with copy and small logic changes, without touching the three-screen card.\n\nWhat already works: the start heading, block names and block descriptions do not reveal that the words are American. The two block-summary lines that blame the word, not the reader, are good. Resume on reopening the link works.\n\nFix these before the first link goes out:\n1. The time promise is wrong: a block takes about 4 minutes, not 2, and the seven background questions are not announced.\n2. The consent text says answers are stored without a name, but the invite table ties the author's label for each person to their answers.\n3. A forwarded link lets a second person answer under the first person's record, with no consent screen.\n4. The final message tells low scorers \"You had most meanings from the word alone\".\n5. The reveal marks control words as \"worldwide\" and \"not an American picture\", which the design forbids.\n6. With config.js empty, a real invite link runs the whole study and saves nothing.\n\nThree smaller major items: the word \"block\" means two different sizes, the two tap questions are styled as small grey capitals, and \"punt\" and \"recon\" score a correct British or finance reading as \"Missed\".\n\nI read all 58 items and checked the code paths by reading; I did not run the page in a browser or on a phone. The 4-minute figure is my estimate from the word counts, so check it against the recorded timings after the first few participants.",
+   "findings": [
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "welcome(), line 160: \"Each block has 6 words and takes about 2 minutes.\"; profile() reached from endBlock(), line 281",
+     "problem": "The time promise does not hold. Six words means 12 answer screens plus 6 reveal screens of roughly 60 to 100 words each, plus two taps. A non-native reader on a phone needs about 4 minutes. After the first block a required seven-question form appears that the start screen never mentions. The Chennai engineer with 3 minutes either quits at the form, leaving trials with no group label, or feels misled. The promise also fails on size: Engineering has 13 items, so its third round has 1 word, and Security's second round has 3.",
+     "concrete_fix": "Replace the line with: \"You choose the topics. Each round has up to 6 words and takes about 4 minutes. After your first round there are 7 quick questions about your background. Do one round or several. Stop at any point.\" Check the real duration from rt1 and rt2 after the first five people and correct the number. If 2 minutes must be true, cut the round to 3 study words plus 1 control in items.json \"block\"."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "welcome() consent label, line 163; profile() line 287 \"No name, no email.\"; thanks() line 309 \"Your answers are saved without your name.\"",
+     "problem": "The consent text is not fully honest. study_invites.label holds the person's name as the author typed it, and study_invites.participant_id links it to every answer (supabase.sql lines 18 and 21). The author is able to see who answered what. A sceptical reader who got a personal link knows this and will distrust \"stored without my name\". The text also names no researcher, no contact, and no way to withdraw answers.",
+     "concrete_fix": "Replace the consent text with: \"I am 18 or older and I agree to take part. This is a study by Hariprasad Sudharshan, an independent researcher. He sent me this link, so he is able to see which answers are mine. The published data has no name and no link. I am free to stop at any point and to ask him to delete my answers.\" Change line 287 to: \"These let the study compare people who grew up in different places. The published data has no name.\" Change line 309 to: \"Your answers are published without your name.\""
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "boot(), lines 323 to 328; welcome() and thanks() copy",
+     "problem": "Nothing tells the participant the link is personal. A WhatsApp recipient who forwards it to a team group lets a second person answer under the first person's record. That second person gets status 'started', skips the welcome and consent screen, and lands on \"Welcome back. Your earlier answers are saved.\" Two people are merged into one participant with one profile, and the second never consented.",
+     "concrete_fix": "Add to the welcome screen under the first paragraph: \"This link is yours alone. Please do not forward it.\" Add to the thanks screen: \"Know someone who would take part? Ask Hari for a link for them. Please do not share yours.\" Change the returning note to: \"Welcome back. Your earlier answers are saved. If this link was forwarded to you, please stop and ask for your own.\""
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "thanks(), lines 306 to 307",
+     "problem": "The final headline has two branches. Anyone with a gap under 2 gets \"You had most meanings from the word alone. For you, these pictures were already there.\" This fires for a person who scored 1 of 6 on the word and 2 of 6 with the sentence. The message is false for them and reads as mockery. It also fires when the sentence score is lower than the word score.",
+     "concrete_fix": "Use three branches. If gap >= 2: keep the current text. Else if t.bare >= t.n - 1 (or t.bare / t.n >= 0.8): \"You had most meanings from the word alone. Your answers are the baseline the study compares against.\" Else: \"Several of these words did not carry their meaning to you, with or without a sentence. This is the result the study is looking for. It says something about the words, not about you.\""
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json",
+     "where": "\"from\" and \"picture\" fields of every control item, for example SPORTS-002 \"Track running, worldwide\" and \"Known everywhere.\"; FOOD-007 \"It is not an American picture.\"; SPORTS-033 \"Known wherever field sports are played.\"; FOOD-021 \"Pasta, known worldwide\"; SPORTS-041 \"Golf, known worldwide\"",
+     "problem": "The design text says \"Nothing on screen marks a term as study or control\" and that the framing does not mention America. The reveal labels each control \"worldwide\" and each study word \"American\", and one control says outright it is not an American picture. After two cards the participant knows the hypothesis and which words are the American ones. This shapes the \"Did you know this picture\" tap and every later first answer in the same visit.",
+     "concrete_fix": "Remove \", worldwide\" and \", known worldwide\" from every control \"from\" value (for example \"Track running\", \"Fruit trees\", \"Boxing\", \"Golf\", \"Pasta\"). Delete the sentences \"Known everywhere.\", \"It is not an American picture.\" and \"Known wherever field sports are played.\" from the pictures. Keep the American source names on study items only where the source needs them to make sense (\"American football\"). Keep the worldwide flag in the \"role\" field, which is never shown."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 99: const demo = hash === 'demo' || !CFG.url || !CFG.key; config.js has url '' and key ''",
+     "problem": "With the config empty, as it is now, a real invite link (#k=...) runs the full study in demo mode. The only signal is a small tag \"Demo. Nothing is saved.\" in the corner. A participant on a phone will not read it and will give 5 minutes of answers that go nowhere. You cannot ask a busy person twice.",
+     "concrete_fix": "In boot(), before the demo branch: if a token is present and CFG.url or CFG.key is missing, show \"The study is not open yet\" with \"Please try your link again tomorrow.\" and stop. Keep demo mode for the #demo hash only."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "picker(), lines 189 to 195; welcome() line 160; card skip link line 226",
+     "problem": "\"Block\" means two things. The start screen says a block is 6 words. The chooser then shows four \"blocks\" with \"0 of 18 done\". After one round the meetings button reads \"6 of 18 done\", so the person thinks the block is unfinished and 12 more words are owed. \"Do one block or all of them\" is unclear: 4 topics or 10 rounds. The hint \"Skip any block you do not want\" has no skip control next to it. After skipping a first block the note says \"or stop here\" but the stop button only renders once S.done.length > 0.",
+     "concrete_fix": "Call the four themes \"topics\" and the 6-word unit a \"round\". Heading: \"Choose a topic\". Hint: \"Pick the kind of words you meet at work. Each tap starts one round of up to 6 words. Leave out any topic you do not want.\" Button meta: \"Round 1 of 3\", then \"Round 2 of 3\", then \"All done\" (rounds = ceil(all / 6)). Skip link: \"Skip the rest of this round\". Always show the \"I am done for now\" button on the chooser, also before the first answer."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "card() step 3, lines 240 to 244; h3 CSS line 32; KNEW labels line 102",
+     "problem": "The two required questions are h3 elements, so they render as 13px grey uppercase labels, the same style as the section labels \"THE PICTURE BEHIND THE WORD\". They sit below about 100 words of text, and the Next button stays disabled with no reason given. On a phone people will scroll to a dead button. \"Did you know this picture before today?\" is also unclear to a non-native reader: no picture is shown, only text. \"Grew up with it\" reads oddly for pictures such as a post-mortem or the Jonestown deaths.",
+     "concrete_fix": "Render both questions as normal 16px bold text, not h3. Above them add: \"Two quick taps, then the next word.\" Keep question 1: \"Had you heard this word at work before today?\" (Never / A few times / Often). Replace question 2 with: \"Did you already know this origin before today?\" with options \"Yes, since childhood\" / \"Yes, learned as an adult\" / \"No, new to me\" (keep the stored keys grew, later, new). Rename the panel heading to \"Where the word comes from\" and the score line \"Pictures new to you\" to \"Origins new to you\"."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json",
+     "where": "SPORTS-004 punt, trap \"Take a risky bet on it\"; MIL-035 recon, trap \"Match two sets of records for errors\"",
+     "problem": "Two traps are real, correct meanings in the participant's own English. \"Take a punt\" means take a bet in British, Irish and Australian English. \"Recon\" is the everyday word for reconciliation in banking and finance operations, common in Indian IT services. The reveal shows a red \"Missed\" and never says the reader's meaning exists. The British developer will conclude the study is wrong and stop trusting the other cards. The India finance engineer is told a correct work meaning is a miss.",
+     "concrete_fix": "Append to punt \"adds\": \"In British and Australian English, to take a punt means to take a bet. The software meaning comes from the American game.\" Append to recon \"adds\": \"In finance teams recon also means reconciliation, the matching of two sets of records. This is a separate word with the same spelling.\" Flag both terms in the analysis notes, since a trap pick here is a dialect reading, not a guess."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "card() step 3 verdicts, lines 233 to 237; scoreLines() lines 180 to 182; endBlock() line 280; welcome() line 161",
+     "problem": "The design text promises \"no right-or-wrong score\". The page shows a red \"Missed\" box up to twice per word, a running \"Right from the word alone 2 of 12\" table on the chooser, and a bare \"Block done: 1 of 6 from the word alone, 2 of 6 with a sentence.\" A senior engineer reads this as a failed English test, which is the opposite of the no-fault framing, and it pushes people to look words up. The reveal also states the result three times: heading, two boxes, and a bold sentence. \"There are no wrong people here.\" is odd English and sounds patronising.",
+     "concrete_fix": "Drop the two verdict boxes and keep the single bold line, which already puts the weight on the word: \"You had the meaning before the sentence arrived.\" / \"The sentence gave you the meaning. The word alone did not.\" / \"Neither the word nor the sentence carried the meaning.\" Rename score lines to \"Meaning clear from the word alone\" and \"Meaning clear with a sentence\". Replace the third block note with: \"Round done. The word alone gave you ${t.bare} of ${t.n} meanings. The sentence gave you ${t.ctx} of ${t.n}.\" Replace line 161 with: \"This is not a test of you. It tests the words. 'No idea' is a useful answer. Please do not look anything up.\""
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "endBlock() line 281 and profile() lines 286 to 290",
+     "problem": "After the first round the person expects a result and gets a form headed \"Seven questions about you\". The round summary note is held back until after the form. The form gives no time estimate. This is the most likely drop-off point, and a drop here leaves trials with no group label.",
+     "concrete_fix": "Show the round note at the top of the profile screen, then: heading \"Last step: 7 quick questions\" and text \"About 30 seconds. You answer these once. They let the study compare people who grew up in different places.\""
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json",
+     "where": "FOOD-024 two-pizza team, sentence",
+     "problem": "\"Split them into two-pizza teams, and give each of the two groups its own service.\" The word \"two\" appears twice with different jobs. A non-native reader maps \"two-pizza\" onto \"two groups\". The sentence also hands over the answer by arithmetic (14 split in 2 is 7), so the sentence screen tests division, not the phrase.",
+     "concrete_fix": "\"One group of fourteen engineers is too many. I want two-pizza teams, and each team owns one service.\""
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json",
+     "where": "SPORTS-013 \"cover all bases\"; SPORTS-018 \"full court press\"; SPORTS-057 touch base sentence; SPORTS-033 picture \"A sports pitch\"; BIZ-002 from \"US voting laws, 1890s\" against picture \"about 1900\"; SPORTS-043 picture \"He replaces\"",
+     "problem": "Small wording slips an American or a careful reader will notice. Americans say \"cover all the bases\". The usual spelling is \"full-court press\". \"Let's touch base on Thursday, it will only take a few minutes.\" is a comma splice. \"Pitch\" is British and the phrase says \"field\". The grandfathered card gives two different dates on one screen. \"He\" assumes a male player.",
+     "concrete_fix": "Term and sentence: \"cover all the bases\" and \"Before we approve the design, I want to cover all the bases.\" Term: \"full-court press\" (also in the sentence). Touch base: \"Let's touch base on Thursday. It will take a few minutes.\" Level playing field: \"A sports field with no slope, so neither side plays uphill.\" Grandfathered from: \"US voting laws, about 1900\". Pinch hitter: \"The substitute replaces the scheduled batter.\""
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json",
+     "where": "MIL-021 forward deploy, \"theme\": \"security\"; theme about text \"Words from security reviews and AI work.\"",
+     "problem": "A person who picks \"Security and AI\" gets \"forward deploy\" with a sentence about placing engineers at a customer site. It is neither security nor AI. With only 9 items in this topic, one stray card is noticeable and makes the chooser feel unreliable.",
+     "concrete_fix": "Move MIL-021 to \"theme\": \"business\". Security then has 8 items (5 study, 3 control), which still gives one full round and one short round."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/scripts/study.py",
+     "where": "invite(), lines 91 to 92: prints the label and link only",
+     "problem": "The author sends each link himself, but the script gives him no message to send. A bare link on WhatsApp with the preview title \"The Unwritten Curriculum: study\" looks like spam and says nothing about time or purpose. An ad hoc message risks naming the American thesis and priming the answers.",
+     "concrete_fix": "Print a ready message under each link, with no mention of America or culture: \"Hi <name>, I am running a small study on words people use in software meetings. It takes about 4 minutes on your phone. No preparation, no right or wrong answers. This link is yours alone, please do not forward it: <link>\". In index.html change the title to \"Work words: a short study\" and add a meta description \"A 4-minute study on words people say at work. By invitation.\""
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "thanks(), line 308, and the else headline on line 307",
+     "problem": "The American colleague who did this as a favour gets no reason why their easy run mattered. \"For you, these pictures were already there.\" is accurate but ends flat. The closing paragraph is fair to both sides and should stay.",
+     "concrete_fix": "Covered by the three-branch headline above (\"Your answers are the baseline the study compares against.\"). Add one closing line for everyone: \"Thank you for the time. Hari will share the results with everyone who took part.\""
+    }
+   ]
+  },
+  {
+   "lens": "research data integrity",
+   "verdict": "Not ready for real invitations. The store is sound for the happy path (option order, both response times, heard/knew, role, items version, theme and running position are saved per finished card, and the label/token never reach the export). The gaps are in everything outside the happy path. A card is saved only after the two taps on the reveal, so answers are lost and seen words come back as \"new\" after a skip, reload or close. Nothing records skips, block choice order, the picker order, visits, pilot/test status, recruitment source, prior exposure or look-up. Engineering and security break the 4+2 block mix. The design's exclusion rules (18 trials, attention checks, first-time question) no longer match the block app. The export drops timestamps and lang, numbers people in invite order, trusts the client for role, and writes raw rows into a tracked data/ folder. Most fixes cost the participant nothing: they are extra keys in the existing jsonb payload/meta, one small events function, one cohort column set at invite time, and export changes. Only three add participant time, about three taps in total (prior exposure, look-up, optional one-tap skip reason).\n\nPilot of 10 must check: (1) config.js is filled and a real link saves (list shows \"6 words\" after one block); (2) reload/close at each of the three screens, then resume: no answered or revealed word returns, partial trials are kept; (3) skip a block at word 1 and word 4: event recorded, next block of the same theme still 4+2; (4) same link on phone and laptop: one row per term, visit/device recorded; (5) export has one row per participant-term, option order always 3 keys, rt1/rt2 present and plausible (median rt1 over 1 s), blur flags fire on a phone when switching apps; (6) every block of every theme shows 4 study + 2 control; (7) cohort=pilot rows are excluded from the analysis export; (8) time per block is near the promised 2 minutes; (9) per-item sanity: US-raised pilot people get study words right from the word alone, everyone gets controls, no sentence fails to highlight; (10) no cell in participants.csv identifies one person (country x years x date).",
+   "findings": [
+    {
+     "severity": "critical",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "card(), lines 246-268: the only study_trial call is inside the '#next' handler on screen 3; left() line 147 treats any unsaved term as never shown",
+     "problem": "A card reaches the database only after both reveal taps. If the person answers screens 1 and 2 and then closes the tab, reloads, or loses the page on the reveal, both answers and both response times are lost. Worse, the term is not in 'done', so startBlock() can draw it again later. The person has then seen the options twice, or has read the full reveal with the correct meaning, and the second pass is stored as a clean first answer. This silently inflates word-alone accuracy and cannot be detected afterwards. Same for 'Skip the rest of this block' on screen 1: the shown word returns later with reshuffled options.",
+     "concrete_fix": "Save in two steps. Call study_trial right after the screen 2 pick with {bare, ctx, order, rt1, rt2, blur, ...}; on '#next' call it again with heard/knew. In study_trial replace 'on conflict do nothing' with: on conflict (participant_id, term_id) do update set payload = study_trials.payload || jsonb_build_object('heard', excluded.payload->'heard', 'knew', excluded.payload->'knew', 'rt3', excluded.payload->'rt3') where study_trials.payload->>'knew' is null. In study_enter return such half-finished rows in 'done' so they are never redrawn. For a word shown on screen 1 but not answered (skip or close), record its id as 'seen' (events function below, plus a localStorage list as backup) and exclude it from later draws or flag the later trial with seen_before=true. No extra participant time."
+    },
+    {
+     "severity": "critical",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "endBlock(true) lines 273-276, picker() lines 185-198 (themes always listed meetings, business, engineering, security), thanks()",
+     "problem": "Block choice is self-selected and almost nothing about the choice is stored. Not recorded: a skipped block (endBlock(true) writes nothing), how many cards were shown before the skip, the order themes were displayed, 'I am done for now', and visit boundaries. The picker order is fixed, so 'Meetings' (first) will collect far more answers than 'Security' (last, and only 9 items); term exposure becomes unequal and confounded with the kind of person who picks each theme. Without the skip record you cannot tell 'chose not to' from 'never got there', so selection cannot be modelled.",
+     "concrete_fix": "(1) Shuffle S.data.themes once per participant and send the order in study_start p_meta as themes_order (meta is free jsonb, no SQL change); reuse it on resume by returning meta->'themes_order' from study_enter. (2) Add to every trial payload: block_seq (1st, 2nd... block for this person), pos_in_block, visit (count of page loads, from study_enter), and themes_left (themes still open when the block was picked). (3) Add one small function study_event(p_token, p_kind text, p_data jsonb) writing to a study_events(participant_id, kind, data, created_at) table with the same RLS/revoke pattern and a row cap; call it for block_start, block_skip {theme, cards_done, term shown}, stop, resume. (4) Export events.csv. Analysis then uses theme as a factor, first-chosen theme, and block_seq as covariates. Participant keeps full choice; zero added time."
+    },
+    {
+     "severity": "critical",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "study_invites table lines 16-24; study_start lines 104-106; scripts/study.py invite() line 88 and export() lines 118-139",
+     "problem": "There is no way to mark an invite as pilot, author test, or by recruitment source, and export() writes every participant. The design's rule 'Pilot sessions and the author's own test sessions are never part of the confirmatory data' cannot be applied from the data: the only place this lives is the free-text private label, which the export (correctly) never reads. Recruitment channel, which the critique asks for per session, is equally lost.",
+     "concrete_fix": "Add 'cohort text not null default ''' to study_invites and to study_participants; study_start copies inv.cohort into the participant row. study.py: invite --cohort pilot|test|colleague|linkedin|panel \"label\"; export writes cohort to participants.csv and writes a second pair of files (or a column include_confirmatory) that drops cohort in (pilot, test). Coarse codes only, never a person or a team name. The author sets it at invite time, so the participant spends nothing."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json",
+     "where": "\"block\": {\"study\": 4, \"control\": 2} against theme counts; index.html startBlock() lines 200-207",
+     "problem": "Verified counts: meetings 12 study/6 control and business 12/6 give three clean 4+2 blocks. Engineering has 8/5: block 1 is 4+2, block 2 is 4+2, block 3 is a single control word ('Word 1 of 1'). Security has 6/3: block 2 is 2+1, three words, while the welcome screen promises 6 words per block. Any mid-block skip or tab close also unbalances every later block of the theme (for example 2 study done, 0 control leaves 10/6). Block-level difference scores (study vs control within person) are then not comparable across blocks.",
+     "concrete_fix": "Minimal item move: retheme one engineering control (for example FOOD-021 spaghetti code or HOUSE-004 circuit breaker) so engineering is 8/4, two clean blocks. For security either add 2 study + 1 control to reach 8/4, or set per-theme block size in items.json (security: 2 study + 1 control, three blocks of 3) and print the real count on the picker button. In startBlock() draw the short remainder so the 2:1 ratio holds (if fewer than 4 study left, take ceil(left/2) controls) and never start a block with zero study words: fold a lone leftover into the previous block. Record block size and mix in the block_start event."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/swarm-output-2026-12-27.json",
+     "where": "design.exclusion_rules and design.session_design versus what index.html builds",
+     "problem": "The written exclusion rules cannot be applied to the data this app produces. 'Fewer than 12 of the 18 term trials' has no meaning with free 6-word blocks. 'Failed either of the two attention checks': there are no attention checks. 'Answered No to the first-time question' and 'Yes to the look-up question': neither question exists (PROFILE at index.html lines 103-111 has seven fields only). 'Prior exposure to the project' (critique.missing_measures) is not asked, though invitees are the author's contacts and the site publishes these words with their pictures. If rules are chosen after seeing data, the confirmatory status is gone.",
+     "concrete_fix": "Rewrite the rules for blocks before the pilot and store them in study/: analysable person = profile saved + at least one complete block (6 trials, at least 2 controls); one link = one person replaces the first-time question (unique (participant_id, term_id) already blocks repeats); trial-level rt and focus flags replace attention checks. Add two one-tap items: in PROFILE 'Before today, had you seen this project, its site or its word list?' (No / Seen it / Read it closely / Contributed); on the first 'I am done for now' or thanks screen 'Did you look up any word? Nothing changes for you.' (No / One or two / Several), saved through study_event. Keep it as a flag, not an exclusion, as the critique's minor list advises. About two extra taps per person."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/scripts/study.py",
+     "where": "export(), lines 118-136; TRIAL list line 32",
+     "problem": "The trial export is not analysis-ready. (a) created_at is fetched on line 119 and never written, so resume gaps, visits and the time between trials are lost. (b) 'role' is taken from the client-sent payload, not from items.json; anyone with a link can send any role, and term text, theme name and specificity are absent. (c) No scored columns: analysts must rebuild correct_alone, correct_sentence, position of the correct option, position of the trap and the position picked from 'bare', 'ctx' and a space-joined order string. (d) Booleans are written as Python 'True'/'False' and missing as empty string, mixed in one column. (e) meta.h and meta.lang are stored and never exported; consent_at and profile_at likewise. (f) participants.csv has no trial count, no has_profile flag, no blocks completed.",
+     "concrete_fix": "In export(): load site/public/study/items.json and join term, role, theme, specificity by term_id (flag rows where payload role or v disagrees). Add columns: correct_alone (1/0), correct_sentence (1/0), bare_kind and ctx_kind kept as correct|trap|distractor|none, pos_correct, pos_trap, pos_picked1, pos_picked2 (1-3, 4 for none), changed (1/0), block_seq, pos_in_block, visit, secs_since_first_trial (from created_at, not the clock time), blur as 1/0. Add to participants.csv: n_trials, n_blocks_complete, has_profile, cohort, themes_order, minutes from consent to profile. Write a short data/study codebook stating 'none' = the No idea button, scored 0 in the primary analysis."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/scripts/study.py",
+     "where": "export() line 122 (pid = P%04d by created_at order), line 128 (started_on, viewport_w), OUT = data/study line 30; .gitignore has no data/study entry",
+     "problem": "Re-identification risk in what is promised as open data. Participant numbers follow the order people started, which follows the order the author sent links; with started_on (exact date), raised_country (44 named countries), us_years and software_years, a small invite-only sample from one person's network has many cells of one. The numbering also shifts for everyone after a deleted participant, so two published versions stop matching. The export lands in data/, a tracked folder watched by deploy, validate and HuggingFace workflows (paths 'data/**'), and .gitignore does not cover it, so a routine 'git add data/' publishes the raw file, pilot and test rows included.",
+     "concrete_fix": "Derive the public id from a keyed hash: 'P' + first 8 hex of HMAC-SHA256(secret from .env, participant uuid); stable across deletions and unordered. Sort rows by that id, not by created_at. Replace started_on with nothing (or study week number). Replace viewport_w with a class (phone <600, tablet, desktop). Write raw exports to a gitignored folder (add 'data/study/raw/' to .gitignore or use study/export/). Add 'export --public' that collapses any raised_country with fewer than 5 people to 'Other', drops cohort detail and prints every profile combination held by fewer than 3 people for the author to review before committing."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "study_invites.participant_id line 21 with label line 18; index.html consent text line 163 and thanks() line 309; study.py listing() lines 104-107",
+     "problem": "The name-to-answers link is permanent. study_invites holds label, token and participant_id in one row, so anyone with the service key joins a name to every answer and to the profile; 'list' prints the label beside the answer count. The consent line 'My answers are stored without my name' and the closing line 'saved without your name' overstate this. There is also no stated withdrawal route and no retention rule.",
+     "concrete_fix": "Either say what is true in the consent line: 'The author knows who he invited. The published data holds no name.' and add 'Ask the author to delete your answers at any time'. Or cut the link when collection closes: add 'study.py close' that sets disabled = true, label = '', participant_id = null on all invites (keep cohort on the participant row), and document the date in study/README.md. Add 'study.py forget <token>' that deletes the participant row (trials cascade) for withdrawals before close. No participant time."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 271: window.addEventListener('blur', ...) and payload line 264-265",
+     "problem": "Focus loss is the only look-up signal in the study and it is captured with window 'blur' alone, stored as one boolean for the whole card. On phones, switching app or tab often fires visibilitychange without a window blur, so most mobile look-ups go unflagged; desktop and mobile then have different flag rates, and mobile share differs by country. One boolean cannot tell a blur on screen 1 (before the word-alone answer) from one on screen 2. Time on the reveal and the taps (rt3 in the design) is not recorded. Device is stored once at consent (meta), so a resume on another device is invisible.",
+     "concrete_fix": "Also listen to document 'visibilitychange' (hidden) and 'pagehide'. Store blur1 and blur2 separately (count per screen) plus hidden_ms per screen. Record t2 at the reveal render and send rt3 (reveal to Next). Add touch and w to each trial payload, or to the resume event, so a device change is visible. All silent; no participant time."
+    },
+    {
+     "severity": "major",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "endBlock() lines 276 and 281; boot() line 327; study_trial in supabase.sql (no profile requirement)",
+     "problem": "Group label can be missing for saved trials. The seven questions appear only after a block ends with at least one saved card. A person who answers up to five cards and closes the tab leaves trials with no raised_country or home_language unless the link is reopened; those trials are unusable for every research question, and the loss is not random (slower readers and less confident people quit more). The export gives no flag for it, and nothing records at which point people left, so attrition by group, which the critique asks for, cannot be reported.",
+     "concrete_fix": "Keep the profile after block 1 (it avoids priming) but (1) with the two-step save and events above, export per participant: last screen reached, cards shown, cards saved, has_profile; (2) report attrition from these; (3) in 'list', show 'no profile' so the author can send one reminder through the same private link; (4) optional and cheap: ask raised_country and home_language only (two selects) right after the first card for a random half of people, record the arm in meta, to measure both dropout and priming as the critique proposes."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "line 99: const demo = hash === 'demo' || !CFG.url || !CFG.key; config.js currently has empty url and key",
+     "problem": "With an empty or broken config.js, a real invite link runs in demo mode: the person completes blocks, sees scores and 'Your answers are saved without your name', and nothing is stored. Only a small tag says demo. A deploy mistake during collection loses data silently.",
+     "concrete_fix": "If a token is present and CFG.url or CFG.key is missing, show 'The study is not open yet. Try your link later.' and do not start. Keep demo for '#demo' only. In thanks(), drop the 'saved' sentence when demo is true."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/study/supabase.sql",
+     "where": "study_trial lines 128-130 (stores p_term_id, p_block, p_payload unchecked); study_start lines 104-107; index.html line 318 (items.json fetched no-cache) and payload key v",
+     "problem": "Records that are hard to interpret later. (a) The server stores any term_id, block and payload a link holder sends; bare/ctx values and option order are not checked, so one malformed or hand-made row needs manual cleaning. (b) items_version is a hand-typed string ('provisional-2026-12-27'); items.json can change under the same string, and then 'trap' or 'correct' text for a stored trial is unknown. (c) Two near-simultaneous study_start calls each insert a participant; the loser is an orphan row exported as a participant with no trials. (d) Position restarts from done.length after boot filters out removed items (line 325-326), so positions can repeat.",
+     "concrete_fix": "(a) In study_trial reject payloads where bare/ctx are not in (correct, trap, distractor, none) or jsonb_array_length(payload->'order') <> 3. (b) Compute a short SHA-256 of the fetched items.json text in the page (crypto.subtle) and send it as v; commit each frozen items file under study/items/<hash>.json; export joins by that hash. (c) In study_start lock the invite row (select ... for update) before the insert, and in export skip participants not linked from any invite or with zero trials and no profile. (d) Have study_enter return max(position) and continue from it."
+    },
+    {
+     "severity": "minor",
+     "file": "/Users/brettleehary/mcparea/hiddencurriculam/site/public/study/index.html",
+     "where": "COUNTRIES lines 112-115 and PROFILE lines 103-111",
+     "problem": "'Another country' discards the country, so the design's 'report country counts inside G2 and G3' and the 60% single-country check are incomplete for anyone outside the 42 named countries. Current country of residence is not asked, so the critique's G1 sensitivity run (US-raised but long abroad) and the offshore/onshore split cannot be made. No skip reason is captured for a skipped block.",
+     "concrete_fix": "Use a full ISO country list in the same select (no extra taps; a select with type-ahead) and keep the eight pinned countries first. Add one select 'Where do you live now?' reusing the list. On block skip offer an optional one-tap reason (Not my area / Too hard / No time) stored in the block_skip event; the tap is optional so it costs nothing for people in a hurry."
+    }
+   ]
+  }
+ ],
+ "new_items": [
+  {
+   "set": "reverse-direction",
+   "writer_notes": "Ten reverse items: 5 Indian English (prepone, do the needful, out of station, fresher, lakh) and 5 British/Commonwealth (sticky wicket, close of play, hit for six, damp squib, secondment). No files were written or changed.\n\nDecisions and cautions for the author:\n1. \"revert\" (meaning reply) is left out. The obvious trap, undo a change, is a real software meaning of the word, which breaks the trap rule. \"pass out\" (graduate) and \"table\" (UK: raise for discussion) are left out for the same reason.\n2. \"fortnight\" and \"spanner in the works\" are left out. Many Americans know fortnight passively and read spanner through \"wrench in the works\", so both risk a ceiling effect in the US group.\n3. \"prepone\" is guessable from \"postpone\" by a careful American, and its sentence (Thursday to Wednesday) makes step 2 easy. Expect the crossover only at step 1 (word alone).\n4. \"lakh\" has no literal reading, so its trap is the most likely wrong inference (K, a thousand), not a literal misreading. All three options are numbers so the answer is not found by elimination.\n5. \"fresher\" splits the non-US group. UK and Irish respondents hold the university picture (first-year student), Indian respondents hold the hiring picture. Both lead to the correct option, but analyse India and UK separately on this item.\n6. \"secondment\" and \"do the needful\" are known to some Americans who work with UK or Indian teams. Exposure to those teams is a useful covariate.\n7. The cricket items rely on the speaker being the bowler (\"hit for six\") or the batter (\"sticky wicket\"). The picture text states which.\n8. Sentences use first names (Priya, Tom, Ravi) as colleagues. Swap them if the study avoids names.\n9. Option lengths are 5 to 8 words and the correct option is never the longest alone. No correct option repeats a word of its term.",
+   "items": [
+    {
+     "term": "sticky wicket",
+     "verdict": "fixed",
+     "confidence": "medium",
+     "issues": [
+      "Fatal as drafted: the sentence had Legal blocking a renewal, so the trap (an approval gate) was defensible. Sentence replaced with one that has no approval step.",
+      "Trap used 'queue', a British word that adds noise for US readers. Reworded.",
+      "Gap direction is real but moderate: many Americans know the phrase as a stock Britishism and will get it right.",
+      "Indian respondents know cricket, but the phrase is less common in Indian offices than in British ones. why_strong softened.",
+      "Picture is factually right. Added that the pitch dries in the sun."
+     ],
+     "item": {
+      "term": "sticky wicket",
+      "role": "reverse",
+      "theme": "meetings",
+      "dataset_term_id": "",
+      "correct": "a difficult situation with no easy answer",
+      "trap": "a slow sign-off step in a process",
+      "distractor": "a routine task nobody wants to own",
+      "trap_rationale": "In American English a wicket is a small gate or a service window, and sticky suggests stuck. A reader without cricket infers a blocked gate or counter in a process.",
+      "sentence": "Two of our largest customers want opposite changes to the same feature, so we are on a sticky wicket.",
+      "origin_label": "Cricket (Britain and the Commonwealth)",
+      "picture": "Rain has left the cricket pitch wet, and it is drying in the sun. The ball bounces in ways the batter has no way to predict.",
+      "adds": "The trouble comes from the conditions, not from your own mistake. You still have to bat, and any move carries risk.",
+      "plain": "a difficult situation",
+      "why_strong": "People raised in the UK, Ireland, Australia and South Africa hear this phrase on cricket commentary and in offices, and people raised in India know the cricket picture behind it. A person raised in the US has no cricket picture and reads wicket as a gate or a window, so the word alone often gives a wrong meaning."
+     }
+    },
+    {
+     "term": "close of play",
+     "verdict": "fixed",
+     "confidence": "medium",
+     "issues": [
+      "Distractor 'the start of the next sprint' was the only option not beginning 'the end of', so it was easy to eliminate and read as a near opposite. Changed to 'the end of the current sprint' so all three are parallel.",
+      "why_strong overclaimed ('write COP in emails every week'). Softened. Indian offices mostly say EOD or COB, so India is not listed as a strong group.",
+      "Gap is moderate: many Americans will guess end of day from the word alone by analogy with close of business.",
+      "Sentence is natural and 'today' rules out both wrong options without defining the term.",
+      "Picture is right. Play ends at a scheduled time each day in multi-day cricket."
+     ],
+     "item": {
+      "term": "close of play",
+      "role": "reverse",
+      "theme": "meetings",
+      "dataset_term_id": "",
+      "correct": "the end of the working day",
+      "trap": "the end of the product demo",
+      "distractor": "the end of the current sprint",
+      "trap_rationale": "Without cricket, play reads as a performance, a recording or a game session. The nearest work reading is the moment a demo or presentation finishes.",
+      "sentence": "I am in workshops until four, but I will send you the revised figures by close of play today.",
+      "origin_label": "Cricket (Britain and the Commonwealth)",
+      "picture": "A cricket match runs for several days. Play stops at a set time each evening, and the players walk off until morning.",
+      "adds": "The deadline is today, and it is loose. It means before people go home, not a fixed clock time.",
+      "plain": "end of the working day",
+      "why_strong": "British, Irish, Australian and South African colleagues use this phrase in email and on calls, sometimes shortened to COP, because cricket has a daily stopping time. American sports end when the game ends, so a person raised in the US has no picture of play closing for the day and says end of day or close of business."
+     }
+    },
+    {
+     "term": "hit for six",
+     "verdict": "fixed",
+     "confidence": "medium",
+     "issues": [
+      "Trap echoed 'six' from the term ('billed for six months'), an unfair lure by word match. Reworded without the echo.",
+      "The more common British form is 'knocked for six'. 'Hit for six' is attested in dictionaries with the same meaning, and it keeps the American 'hit someone for money' trap, so the term is kept.",
+      "Risk for the India group: Indian English also uses 'hit it for a six' for a big success from the batter's side. The passive sentence keeps the team on the receiving end, but expect some noise at the word-alone step.",
+      "Picture said six is 'the most from one ball', which is loose (extras exist). Reworded to 'the most one hit scores'.",
+      "Work usage is real but less frequent than the other British items."
+     ],
+     "item": {
+      "term": "hit for six",
+      "role": "reverse",
+      "theme": "engineering",
+      "dataset_term_id": "",
+      "correct": "badly shaken by a sudden setback",
+      "trap": "charged an extra fee without any warning",
+      "distractor": "moved onto a different project without notice",
+      "trap_rationale": "In American speech, to hit someone for an amount means to charge them or ask them for money. A reader without cricket reads six as a sum owed.",
+      "sentence": "The whole team was hit for six when the main database failed two days before launch.",
+      "origin_label": "Cricket (Britain and the Commonwealth)",
+      "picture": "The batter strikes the ball over the boundary rope without a bounce. It scores six runs, the most one hit scores, and the bowler stands there beaten.",
+      "adds": "You are the bowler, not the batter. The blow is sudden and total, and it leaves you stunned for a while.",
+      "plain": "badly shaken",
+      "why_strong": "Cricket followers in the UK, Australia, South Africa and India know a six is the worst result for the bowler, and British speakers use the phrase for a shock. A person raised in the US has no scoring picture for six, and the closest American pattern is being hit for a sum of money."
+     }
+    },
+    {
+     "term": "damp squib",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Distractor 'a product release shipped later than planned' overlapped with 'the launch' in the sentence and was partly defensible. Replaced with an over-budget project, which the sentence does not support.",
+      "Origin label tied the phrase to Bonfire Night. The squib is far older than that link suggests, so the label is now general.",
+      "why_strong left out India, where the phrase is very common in newspapers and offices. Added. The 'damp squid' mishearing is mainly a British error, so that claim about Americans is removed.",
+      "Squib as a short piece of writing is a real US sense of 'squib' alone, not of 'damp squib', so the trap is valid.",
+      "'much awaited' changed to 'long-awaited event' wording for natural English."
+     ],
+     "item": {
+      "term": "damp squib",
+      "role": "reverse",
+      "theme": "business",
+      "dataset_term_id": "",
+      "correct": "a long-awaited event that ends in disappointment",
+      "trap": "a brief written notice with few details",
+      "distractor": "a costly project that ran over budget",
+      "trap_rationale": "In American English a squib is a short piece of writing or a filler news item. Damp then reads as weak or watered down, giving a thin written notice.",
+      "sentence": "After three months of marketing, the launch was a damp squib and only forty customers signed up.",
+      "origin_label": "British English (fireworks)",
+      "picture": "A squib is a small firework. A wet one fizzles on the ground and never goes off while the crowd waits.",
+      "adds": "The let-down is measured against the build-up. People expected a bang, and the speaker is a little amused by the failure.",
+      "plain": "a disappointment",
+      "why_strong": "People raised in the UK, Ireland and India, and many in Australia and South Africa, read this phrase in news reports and hear it in offices. A person raised in the US does not use squib for a firework and reads it as a short text or has no reading at all."
+     }
+    },
+    {
+     "term": "secondment",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Distractor 'a short training course for new managers' was partly defensible with the sentence (on a course at the Dublin office until March). Replaced with paid leave, which 'with the Dublin office' rules out.",
+      "Trap is valid: the noun for backing a motion is 'a second' or 'seconding', never secondment.",
+      "Added the stress pattern to adds, since Americans who read the word say it like the number.",
+      "Picture and origin are right: British military use for an officer lent to other duty."
+     ],
+     "item": {
+      "term": "secondment",
+      "role": "reverse",
+      "theme": "business",
+      "dataset_term_id": "",
+      "correct": "a temporary transfer to another team or office",
+      "trap": "a formal backing of a colleague's proposal",
+      "distractor": "a period of paid leave after long service",
+      "trap_rationale": "Americans know second as a verb from meetings: to second a motion is to support it. The word alone reads as the act of seconding a proposal.",
+      "sentence": "Priya is on secondment with the Dublin office until March, so Tom is covering her accounts.",
+      "origin_label": "British military and civil service",
+      "picture": "A British officer is lent to another regiment for a fixed time. The officer keeps the home regiment and returns to it afterwards.",
+      "adds": "The person still belongs to the home team and will come back. The move is official, has an end date and often helps a career. Speakers stress the middle: se-COND-ment.",
+      "plain": "temporary assignment to another team",
+      "why_strong": "Secondment is a standard HR word in the UK, Ireland, Australia, South Africa and India, and it appears in contracts and emails. US workplaces say temporary assignment or loan, so a person raised in the US meets the word cold and reaches for seconding a motion."
+     }
+    },
+    {
+     "term": "prepone",
+     "verdict": "keep",
+     "confidence": "medium",
+     "issues": [
+      "Gap direction is real for the US and also for the UK, but moderate: the word is transparent, and many readers will work it out as the mirror of postpone.",
+      "Sentence is natural Indian office English. 'to Wednesday morning' makes the wrong options ungrammatical, which is acceptable at the sentence step.",
+      "Options are parallel verb phrases of equal length. No echo.",
+      "Picture is right for the modern Indian coinage."
+     ],
+     "item": {
+      "term": "prepone",
+      "role": "reverse",
+      "theme": "meetings",
+      "dataset_term_id": "",
+      "correct": "move to an earlier time or date",
+      "trap": "prepare in advance of a scheduled event",
+      "distractor": "shorten to fit a smaller time slot",
+      "trap_rationale": "The word looks like prep or prepare with an odd ending. A reader who has never seen it treats it as a form of preparing something beforehand.",
+      "sentence": "The client is flying out on Thursday, so please prepone the review to Wednesday morning.",
+      "origin_label": "Indian English",
+      "picture": "Indian English speakers built the mirror of postpone. Post means after, pre means before, so the meeting moves to an earlier slot in the calendar.",
+      "adds": "It is one tidy word for a common request. In India it sounds normal and efficient, not informal or wrong.",
+      "plain": "move earlier",
+      "why_strong": "People raised in India use prepone daily in schools, offices and news. People raised in the US or the UK have never needed the word, since they say move up or bring forward, and the spelling pulls toward prepare."
+     }
+    },
+    {
+     "term": "do the needful",
+     "verdict": "fixed",
+     "confidence": "medium",
+     "issues": [
+      "Trap began with 'do', echoing the term. Reworded to 'complete only the minimum work required'.",
+      "Correct option used 'calls for', a phrasal verb that adds load for non-native readers. Changed to 'requires'.",
+      "Gap is real but shrinking: US engineers who work with Indian teams have learned the phrase. Expect a split inside the US group by exposure.",
+      "Theme 'security' is a loose fit. It holds because the sentence is an access request. Move to 'meetings' if the security block is full.",
+      "Origin is right: the phrase was normal in British official letters and fell out of use there."
+     ],
+     "item": {
+      "term": "do the needful",
+      "role": "reverse",
+      "theme": "security",
+      "dataset_term_id": "",
+      "correct": "take whatever action the request requires",
+      "trap": "complete only the minimum work required",
+      "distractor": "send a written confirmation to the requester",
+      "trap_rationale": "Needful sounds like needy or like bare necessity. A reader new to the phrase infers a limit: do what is strictly needed and nothing more.",
+      "sentence": "I have attached the access form for the two new team members, please do the needful.",
+      "origin_label": "Indian English (older British official letters)",
+      "picture": "A clerk in a nineteenth century British office ends a letter this way. The phrase died out in Britain and stayed alive in Indian official writing.",
+      "adds": "It is polite and trusting. The writer hands over the whole matter and assumes you know the steps without a list.",
+      "plain": "please take the required action",
+      "why_strong": "People raised in India read this phrase in bank letters, school notices and work email from childhood. A person raised in the US rarely meets needful as a noun and often reads the phrase as vague or as a request for minimal effort."
+     }
+    },
+    {
+     "term": "out of station",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Fatal as drafted: a person in another town is also away from the desk, so the trap was literally true given the sentence. Trap narrowed to a short break, which 'until Monday' rules out.",
+      "Trap echoed 'station' through 'workstation'. Echo removed.",
+      "Distractor kept. 'for the day' conflicts with 'until Monday', so it is not defensible.",
+      "Picture and origin are right: a station was the town or post where an official served in British India."
+     ],
+     "item": {
+      "term": "out of station",
+      "role": "reverse",
+      "theme": "meetings",
+      "dataset_term_id": "",
+      "correct": "away from the home city on travel",
+      "trap": "away from the desk for a short break",
+      "distractor": "busy with another client for the day",
+      "trap_rationale": "In a US software office, station means a desk or a duty post. The literal reading is a short absence from the desk, not a trip out of town.",
+      "sentence": "Ravi is out of station until Monday, so he will join the call from his phone if the network allows.",
+      "origin_label": "Indian English (British India postings)",
+      "picture": "In British India an officer was posted to a station, meaning a town or a post. Out of station meant travelling away from the posting town.",
+      "adds": "The person is in another town, often for family or personal reasons. Expect slow replies and a weak connection, not a short break.",
+      "plain": "out of town",
+      "why_strong": "People raised in India, Pakistan and Sri Lanka use this phrase in leave notes and auto-replies. A person raised in the US has no picture of a town as a station and maps the word to a desk, a train station or a radio station."
+     }
+    },
+    {
+     "term": "fresher",
+     "verdict": "keep",
+     "confidence": "high",
+     "issues": [
+      "No fatal issue. Trap is not a real meaning of the term.",
+      "UK respondents know fresher as a first-year student, not a new hire. They will still land on the correct option as the nearest work meaning, so score the UK group apart from India when you read the data.",
+      "Some US readers will read the word as the comparative of fresh and find no option for it. That supports the gap.",
+      "The trap is a session and the other two options are people, so 'she' in the sentence removes the trap. This is acceptable at the sentence step."
+     ],
+     "item": {
+      "term": "fresher",
+      "role": "reverse",
+      "theme": "engineering",
+      "dataset_term_id": "",
+      "correct": "a new graduate in a first job",
+      "trap": "a short session reviewing earlier training",
+      "distractor": "a contractor hired for a single project",
+      "trap_rationale": "The nearest American word is refresher, as in refresher course. A reader hears a clipped form of it and infers a short review session.",
+      "sentence": "We have added one fresher to the backend team, and she starts in July after her final exams.",
+      "origin_label": "Indian English (from British university slang)",
+      "picture": "In British universities a fresher is a first-year student. Indian IT hiring took the word for a graduate arriving straight from campus.",
+      "adds": "It is a hiring category, not an insult. It signals zero industry experience, a training period and an entry pay band.",
+      "plain": "new graduate hire",
+      "why_strong": "People raised in India see fresher in every job advert, and people raised in the UK and Ireland know it from university. A person raised in the US says freshman or new grad and has no noun fresher, so the word alone points to refresher."
+     }
+    },
+    {
+     "term": "lakh",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Fatal as drafted: the sentence gave no evidence of size, so all three options were equally defensible. New sentence lets a careful reader work out the size by arithmetic without defining the word (12 lakh / 100 users / 12 months = 1,000).",
+      "Correct option was the longest and the trap had only four words. All three now share one frame with 6 to 7 words.",
+      "The sentence step now needs mental arithmetic. Expect longer response times on this card than on the others.",
+      "Picture is right: 1,00,000 and one hundred lakh to a crore. Origin from Sanskrit laksha through Hindi is right."
+     ],
+     "item": {
+      "term": "lakh",
+      "role": "reverse",
+      "theme": "business",
+      "dataset_term_id": "",
+      "correct": "a unit equal to one hundred thousand",
+      "trap": "a unit equal to one thousand",
+      "distractor": "a unit equal to one million",
+      "trap_rationale": "A reader who sees an unknown unit after a number maps it to the shorthand they know. In US offices the common one is K for a thousand, and lakh even ends in a k sound.",
+      "sentence": "Twelve lakh rupees a year for one hundred users comes to one thousand rupees per user each month.",
+      "origin_label": "South Asian numbering system (Hindi and Sanskrit)",
+      "picture": "South Asian counting groups digits by two after the first thousand. One lakh is written 1,00,000 and one hundred lakh make a crore.",
+      "adds": "It is the everyday unit for salaries, prices and user counts. Speakers think in lakh first and convert to millions second.",
+      "plain": "one hundred thousand",
+      "why_strong": "People raised in India, Pakistan, Bangladesh, Nepal and Sri Lanka learn lakh in primary school and use it in every budget talk. A person raised in the US has no such unit and has to guess the size from the word alone."
+     }
+    }
+   ],
+   "notes": "All ten items survive: eight fixed, two kept as drafted (prepone, fresher). Nothing was dropped. I reviewed from my own knowledge of the usage and did not look anything up or touch any files.\n\nThree items had a fatal flaw that is now fixed:\n- sticky wicket: the sentence had Legal blocking a renewal, which made the approval-gate trap defensible. New sentence has no approval step.\n- out of station: a person in another town is also away from the desk, so the trap was literally true. The trap is now a short break, which \"until Monday\" rules out.\n- lakh: the sentence gave no evidence of size, so all three options were defensible. The new sentence lets a careful reader work it out by arithmetic. This card will be slower to answer than the others.\n\nSmaller fixes:\n- Echo of a term word removed from the traps for hit for six, do the needful and out of station.\n- Distractors replaced for close of play, damp squib and secondment, where the old one was easy to eliminate or partly defensible.\n- Overclaims in why_strong softened for sticky wicket and close of play; India added for damp squib.\n\nConfidence in the gap direction:\n- High: damp squib, secondment, out of station, fresher, lakh.\n- Medium: sticky wicket and close of play (many Americans know or guess them), prepone (transparent as the mirror of postpone), do the needful (US engineers on Indian teams have learned it), hit for six.\n- hit for six is the weakest item. \"Knocked for six\" is the more common British form, and Indian English also uses \"hit it for a six\" for a big success, so the India group may be noisy at the word-alone step. If one item has to go, cut this one.\n\nAnalysis cautions:\n- The \"Commonwealth\" side is not one group. The four Indian English items (prepone, do the needful, out of station, lakh) will also catch UK respondents, and the British items are weaker for India except damp squib and secondment. Score UK and India separately.\n- fresher: UK respondents know it as a first-year student, not a new hire. They should still pick the correct option as the nearest work meaning.\n- do the needful sits in the security theme only because its sentence is an access request. Move it to meetings if that block needs filling."
+  },
+  {
+   "set": "stronger American terms",
+   "writer_notes": "Twelve study items returned: 7 from the dataset and 5 new. Nothing was written to disk.\n\nThe dataset is close to empty of strong unused terms. After removing the 58 terms already in /Users/brettleehary/mcparea/hiddencurriculam/site/public/study/items.json, only three unused rows in /Users/brettleehary/mcparea/hiddencurriculam/data/hidden-curriculum.csv are strong: in the bullpen, in the weeds, pre-wire. The cap of 5 new terms forced four weaker rows in to reach 12.\n\nMy strength ratings:\n- High: Monday morning quarterback, inside baseball, call an audible, nickel-and-dime, batting a thousand (all new), in the bullpen, pre-wire.\n- Medium to high: in the weeds.\n- Medium: bake-off (British speakers know the picture from television), play hardball (used in British newspapers).\n- Low to medium: go to bat for (cricket \"bat for\" gives UK and Indian speakers nearly the right meaning), heavy hitter (fairly transparent).\n\nIf the cap on new rows can be lifted, replace go to bat for, heavy hitter, play hardball and bake-off with: sticker shock, bush league, a wash, move the chains. These need new dataset rows.\n\nTerms I rejected:\n- boil the ocean: common in Indian IT services and UK consulting.\n- on deck: \"present and ready\" is a real dictionary sense, so the natural trap would break the trap rule.\n- table stakes, rain check, run out the clock, 800-pound gorilla: known or guessable in UK business English.\n- minor league, swing and miss, huddle, moonshot, sunset: the meaning is guessable from the words.\n\nPoints to check before use:\n- in the bullpen: the open-plan office sense is real, so the trap avoids it.\n- in the weeds: the dataset gives golf as the source. The origin is disputed (restaurant kitchen slang is the other candidate), so the origin label names both. The restaurant sense \"overwhelmed\" is a real second meaning and is not used as an option.\n- pre-wire: this is American consulting jargon, not a folk-culture picture, and the dataset has is_american_specific = no. Decide whether it counts as a study term.\n- bake-off: the dataset also has is_american_specific = no.\n- heavy hitter, nickel-and-dime, batting a thousand: the sentences give a strong context cue (an example of the meaning). That is intended for stage 2, but tighten them if you want a harder test.\n- All 12 sentences are under 30 words and each term appears once in its listed form. I checked this by reading, not by script.\n- The five new terms need dataset rows through the normal pull request path before the dataset_term_id fields can be filled.",
+   "items": [
+    {
+     "term": "in the bullpen",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Sentence: 'their trial' had an unclear referent. Changed to 'the trial'.",
+      "Work usage is real but less frequent than 'on the bench' or 'on deck'. Expect some American misses.",
+      "'Bullpen' has two real other senses (open-plan office area, holding cell). The trap avoids both. Verified.",
+      "why_strong softened: Australia has some baseball."
+     ],
+     "item": {
+      "term": "in the bullpen",
+      "role": "study",
+      "theme": "business",
+      "dataset_term_id": "SPORTS-028",
+      "correct": "Kept ready as a reserve option",
+      "trap": "Held back because it is unsafe",
+      "distractor": "Waiting for sign-off from legal",
+      "trap_rationale": "The literal reading is a pen for bulls. A pen holds a dangerous animal, so the reader infers the thing is locked away as a risk. The open-plan office sense is a real second meaning, so the trap avoids it.",
+      "sentence": "We will start with the first vendor. We have two more in the bullpen if the trial goes badly.",
+      "origin_label": "Baseball",
+      "picture": "The bullpen is the fenced area beside a baseball field where relief pitchers warm up. They wait there until the manager calls one into the game.",
+      "adds": "The reserve is warmed up and ready now, not a vague future idea. It also signals the first choice is on notice.",
+      "plain": "on standby",
+      "why_strong": "Baseball has a small following in the UK, India and Australia. The word itself points to cattle, so the first reading is a pen for bulls. Nothing in cricket or football uses this word."
+     }
+    },
+    {
+     "term": "in the weeds",
+     "verdict": "fixed",
+     "confidence": "medium",
+     "issues": [
+      "Origin was stated as fact. The golf story is one unproven theory. Origin label and picture now say the origin is uncertain.",
+      "The phrase has a real second American meaning: overwhelmed with work (restaurant slang). No option matches it, so the item stays valid. Noted in 'adds'.",
+      "Removed the banned word 'very' from the correct option.",
+      "Distractor used the idiom 'from above'. Replaced with 'from management'.",
+      "UK gap is weaker than claimed. The phrase now appears in British business speech. Indian gap is stronger.",
+      "Dataset id SPORTS-029 files this under sports. The sports origin is not established. Check the CSV row."
+     ],
+     "item": {
+      "term": "in the weeds",
+      "role": "study",
+      "theme": "meetings",
+      "dataset_term_id": "SPORTS-029",
+      "correct": "Stuck on small points of detail",
+      "trap": "Left without attention for too long",
+      "distractor": "Waiting on a decision from management",
+      "trap_rationale": "Weeds grow where nobody looks after the ground. The literal reading is neglect, so the reader infers the work was abandoned.",
+      "sentence": "We have ten minutes and three topics left. We are in the weeds on the query settings, so please send those by email.",
+      "origin_label": "American office speech, origin uncertain",
+      "picture": "A person leaves the path and walks into tall weeds. Every step is slow and the path is out of sight. Some link the phrase to golf, but the origin is not settled.",
+      "adds": "It is a polite signal to step back to the main point. Sometimes it is neutral and means welcome detail. In American restaurants the same words mean overwhelmed with orders.",
+      "plain": "too deep in the details",
+      "why_strong": "The phrase grew in American offices. Indian speakers know weeds as unwanted garden plants and say 'bogged down' or 'lost in the detail'. British speakers meet it more often now, so the UK gap is medium. The word alone suggests neglect or mess."
+     }
+    },
+    {
+     "term": "pre-wire",
+     "verdict": "fixed",
+     "confidence": "low",
+     "issues": [
+      "Elimination flaw: the sentence gives the verb a person as object, and only the correct option took a person. All three options now take a person.",
+      "Old distractor (send the agenda early) was defensible with the sentence, since it also prevents a first-time surprise. Replaced.",
+      "All three options now end in 'before a meeting', so 'pre' gives no echo advantage.",
+      "Gap direction risk: many American engineers outside consulting and large corporations do not know this word. The gap is partly company culture, not country. Expect American misses. Engineers in India at consulting firms or Amazon know it."
+     ],
+     "item": {
+      "term": "pre-wire",
+      "role": "study",
+      "theme": "meetings",
+      "dataset_term_id": "BIZ-042",
+      "correct": "Seek a person's support privately before a meeting",
+      "trap": "Set up a person's equipment before a meeting",
+      "distractor": "Confirm a person's attendance before a meeting",
+      "trap_rationale": "The literal reading is electrical wiring done early. In an office the nearest task is preparing a person's cables and screen for the meeting.",
+      "sentence": "Please pre-wire the finance director this week. I do not want her to see the budget number for the first time on Thursday.",
+      "origin_label": "American management consulting",
+      "picture": "An electrician runs the wires inside the walls before the walls are closed. When the switch is pressed later, everything works at once.",
+      "adds": "The real decision happens in private talks before the meeting. The meeting itself only confirms it. Surprising a senior person in the room is the failure.",
+      "plain": "brief and align people before the meeting",
+      "why_strong": "The word comes from American consulting firms and large American companies. It is rare in general British, Australian and Indian English. A reader meets it as a wiring word and nothing else. Some Americans outside those companies miss it too."
+     }
+    },
+    {
+     "term": "play hardball",
+     "verdict": "fixed",
+     "confidence": "low",
+     "issues": [
+      "Factual error in why_strong: Australia plays softball widely. Rewritten.",
+      "Gap is weak. The phrase is common in British and Indian newspapers. Expect most senior UK and Indian engineers to answer right from the word alone.",
+      "Sentence grammar: 'Decide now the lowest price' changed to 'Decide now on the lowest price'."
+     ],
+     "item": {
+      "term": "play hardball",
+      "role": "study",
+      "theme": "business",
+      "dataset_term_id": "SPORTS-044",
+      "correct": "Negotiate firmly and refuse to compromise",
+      "trap": "Work with full effort and energy",
+      "distractor": "Ask for more time before deciding",
+      "trap_rationale": "A reader with no baseball reads 'play hard' plus 'ball'. The inferred work meaning is strong effort, not toughness toward the other side.",
+      "sentence": "Their purchasing team will play hardball on the renewal. Decide now on the lowest price we will accept.",
+      "origin_label": "Baseball",
+      "picture": "Hardball is baseball itself, named against softball, the version with a larger ball thrown underarm. The hard ball is thrown fast and it hurts.",
+      "adds": "It implies ruthlessness and a readiness to hurt the other side. It is a choice of the serious version of the game over the friendly one.",
+      "plain": "negotiate aggressively",
+      "why_strong": "The picture needs the American contrast between hardball and softball. Indian speakers have no such contrast. British and Indian newspapers do use the phrase, so strength is low to medium. The risk is the 'play hard' reading."
+     }
+    },
+    {
+     "term": "go to bat for",
+     "verdict": "fixed",
+     "confidence": "low",
+     "issues": [
+      "Gap is weak, as the writer admits. Cricket gives 'bat for' with a close meaning. Useful mainly as a low-gap comparison item.",
+      "Sentence used 'cut your project', a mild metaphor. Changed to 'cancel'.",
+      "Trap checked: 'go to bat for' does not mean substitute. 'Pinch-hit' carries that sense, so the trap is not a real second meaning."
+     ],
+     "item": {
+      "term": "go to bat for",
+      "role": "study",
+      "theme": "business",
+      "dataset_term_id": "SPORTS-022",
+      "correct": "Defend a person's case to decision makers",
+      "trap": "Take over a person's work for a while",
+      "distractor": "Give a person honest feedback in private",
+      "trap_rationale": "The literal reading is taking a turn at batting in place of someone. The inferred work meaning is covering their duties, not arguing for them.",
+      "sentence": "The review board wanted to cancel your project. Anita chose to go to bat for you, and the funding stays for another quarter.",
+      "origin_label": "Baseball",
+      "picture": "A batter walks to the plate on behalf of the team and faces the pitcher alone. Everyone watches the result.",
+      "adds": "The speaker spends their own standing for someone with less power. It carries personal risk for the one who does it.",
+      "plain": "stand up for",
+      "why_strong": "The American form and its sense of personal risk come from baseball. Rated low to medium. Cricket gives British and Indian speakers 'bat for', which is close in meaning, so many will guess right."
+     }
+    },
+    {
+     "term": "bake-off",
+     "verdict": "fixed",
+     "confidence": "low",
+     "issues": [
+      "The sentence said each database gets traffic 'for one week'. This made the trap (a long test) defensible. Changed to the same traffic on one day.",
+      "UK gap is close to zero because of the television show. The '-off' ending (face-off, play-off) also signals a contest to many readers. Expect a small gap in India too.",
+      "Engineering history note: 'bake-off' was also the name of early internet interoperability test events. This is not the trap sense, so the item stays valid."
+     ],
+     "item": {
+      "term": "bake-off",
+      "role": "study",
+      "theme": "engineering",
+      "dataset_term_id": "AI-004",
+      "correct": "A direct comparison of competing options",
+      "trap": "A long final test before release",
+      "distractor": "A group review of past results",
+      "trap_rationale": "Engineers speak of baking a build or letting a change bake. A reader with no contest reference infers a long final soak test.",
+      "sentence": "Before we sign anything, let us run a bake-off. All three databases get the same traffic on Tuesday.",
+      "origin_label": "American home baking contests",
+      "picture": "The Pillsbury Bake-Off is a national baking contest held in America since 1949. Home cooks bake side by side and judges pick one winner.",
+      "adds": "The tone is friendly and public. The contest is still a real selection, and the losers are dropped.",
+      "plain": "head-to-head evaluation",
+      "why_strong": "The work sense comes from an American contest unknown in India and Australia. Rated low to medium. British speakers know the picture from a television show, yet few use the word for vendor selection."
+     }
+    },
+    {
+     "term": "heavy hitter",
+     "verdict": "fixed",
+     "confidence": "low",
+     "issues": [
+      "Leak: the second sentence ('She has the power to approve the whole contract herself') defined the term. Replaced with a cue needing inference (our director should attend too).",
+      "Removed the banned word 'very' from the trap.",
+      "Origin: dictionaries credit both baseball and boxing. Label widened.",
+      "Engineers also use 'heavy hitters' for the most frequent items in a data stream. No option matches this sense.",
+      "Gap is weak. The phrase is transparent and cricket has 'big hitters'."
+     ],
+     "item": {
+      "term": "heavy hitter",
+      "role": "study",
+      "theme": "security",
+      "dataset_term_id": "SPORTS-025",
+      "correct": "A person with great influence or authority",
+      "trap": "A person who criticises other people's work harshly",
+      "distractor": "A person who recently joined the team",
+      "trap_rationale": "The literal reading is a person who hits hard. In an office, hitting hard means harsh criticism or a tough examiner.",
+      "sentence": "The client is bringing a heavy hitter to the access review on Friday, so our director should attend too.",
+      "origin_label": "Baseball and boxing",
+      "picture": "A heavy hitter is a batter who often hits the ball a long way. One swing from this player changes the score.",
+      "adds": "It refers to influence and track record, not job title. Bringing one signals the matter is serious.",
+      "plain": "senior and influential person",
+      "why_strong": "The baseball picture is missing outside North America. Rated low to medium. The word is fairly transparent and cricket has big hitters, so many will guess the general sense. The trap of harsh critic is the main risk."
+     }
+    },
+    {
+     "term": "Monday morning quarterback",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Correct option 'after the outcome' was incomplete English. Now 'after the result is known'.",
+      "All three options set to 10 words so length gives no cue.",
+      "Sentence is strong: 'we should have' shows hindsight without defining the term.",
+      "No dataset_term_id. Add a CSV row or leave blank on purpose."
+     ],
+     "item": {
+      "term": "Monday morning quarterback",
+      "role": "study",
+      "theme": "security",
+      "dataset_term_id": "",
+      "correct": "A person who criticises decisions after the result is known",
+      "trap": "A person who leads the first meeting of each week",
+      "distractor": "A person who checks each piece of work before release",
+      "trap_rationale": "A reader with no American football keeps 'Monday morning' and treats the last word as a role. The inferred meaning is the person in charge of the start-of-week meeting.",
+      "sentence": "I do not want to be a Monday morning quarterback, but we should have changed those passwords the day the laptop was lost.",
+      "origin_label": "American football",
+      "picture": "Most professional football games are played on Sunday. On Monday morning a fan explains what the quarterback, the player who directs each play, should have done.",
+      "adds": "It is a mild insult. The critic took no risk, had no time pressure, and already knows how the game ended.",
+      "plain": "critic with hindsight",
+      "why_strong": "The phrase needs two American facts: games fall on Sunday and the quarterback makes the calls. British, Australian and Indian speakers say 'hindsight is easy' or 'armchair critic'. The word alone gives no route to the meaning."
+     }
+    },
+    {
+     "term": "inside baseball",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Fatal as drafted: with 'Sorry, that last slide was... The only thing you need to know is...', the trap (confidential detail) was a defensible answer. New sentence has the speaker spend five minutes on the detail, which rules out confidential.",
+      "Removed the banned word 'that' from all three options and the sentence.",
+      "Options reworded to the same form and 6 words each.",
+      "Picture verified: 1890s style of play built on bunts and stolen bases.",
+      "No dataset_term_id."
+     ],
+     "item": {
+      "term": "inside baseball",
+      "role": "study",
+      "theme": "meetings",
+      "dataset_term_id": "",
+      "correct": "Detail of interest only to specialists",
+      "trap": "Detail for staff to keep confidential",
+      "distractor": "Detail still waiting to be confirmed",
+      "trap_rationale": "The reader keeps 'inside' and reads it as insider information. The inferred meaning is secret material, not dull technical detail.",
+      "sentence": "Sorry, I spent five minutes on inside baseball about our build scripts. The point for you is simple: the release moves to March.",
+      "origin_label": "Baseball",
+      "picture": "In the 1890s 'inside baseball' was a style of play built on small tactics such as bunts and stolen bases. Only close followers of the game noticed them.",
+      "adds": "It is an apology or a dismissal. The speaker admits the detail matters to insiders and bores everyone else.",
+      "plain": "internal technical detail",
+      "why_strong": "The phrase is common in American offices and news and rare elsewhere. A speaker from a cricket country sees a sport they do not follow and the word 'inside', which points to secrecy."
+     }
+    },
+    {
+     "term": "call an audible",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Fatal as drafted: 'I will call an audible and we patch at once' fits the trap (announce a decision to the whole team) as well as the correct option. New sentence has one person switch plans alone, so announcing does not fit.",
+      "Old distractor (ask a senior person for approval) was also defensible for a plan change. Replaced.",
+      "Removed the banned word 'that' from the sentence.",
+      "Picture verified.",
+      "No dataset_term_id."
+     ],
+     "item": {
+      "term": "call an audible",
+      "role": "study",
+      "theme": "security",
+      "dataset_term_id": "",
+      "correct": "Change the plan at the last moment",
+      "trap": "Announce a decision to the whole team",
+      "distractor": "Hand the task to another team",
+      "trap_rationale": "Outside America 'audible' is only an adjective meaning loud enough to hear. The reader infers saying something out loud to everyone.",
+      "sentence": "We planned to show the auditors the live access logs. The server failed an hour before, so I had to call an audible and show last week's export.",
+      "origin_label": "American football",
+      "picture": "The quarterback sees the defence line up in an unexpected way. He shouts a new play to his team seconds before the ball moves.",
+      "adds": "The change is made by the person in charge, on the spot, because conditions changed. It is a sign of skill, not of poor planning.",
+      "plain": "change the plan on the spot",
+      "why_strong": "'Audible' as a noun exists only in American football. British, Australian and Indian speakers know the adjective alone. The phrase gives a confident wrong reading about speaking aloud."
+     }
+    },
+    {
+     "term": "nickel-and-dime",
+     "verdict": "fixed",
+     "confidence": "medium",
+     "issues": [
+      "Leak: the second sentence ('Storage, support and every extra user are billed separately') defined the term. Replaced with a cue needing inference (ask for the full price list).",
+      "Elimination flaw: in the sentence the vendor acts on the customer, and the old distractor (delay payment) did not fit a vendor. All options now take 'a customer' as object.",
+      "Removed the banned word 'very' from the trap.",
+      "The adjective sense (small-time, petty) is a real second meaning. The trap (low starting price) does not match it. Verified.",
+      "UK gap is medium. British speakers hear the phrase in American media."
+     ],
+     "item": {
+      "term": "nickel-and-dime",
+      "role": "study",
+      "theme": "business",
+      "dataset_term_id": "",
+      "correct": "Charge a customer many small extra fees",
+      "trap": "Offer a customer a low starting price",
+      "distractor": "Ask a customer to pay in advance",
+      "trap_rationale": "A reader who half knows the coins reads 'small money'. The inferred meaning is a cheap offer, which is the opposite experience for the buyer.",
+      "sentence": "The base price looks fine, but I hear this vendor will nickel-and-dime us. Ask for the full price list before we sign.",
+      "origin_label": "American coins",
+      "picture": "A nickel is the American five cent coin and a dime is the ten cent coin. Someone takes your money a few coins at a time until the total is large.",
+      "adds": "It carries resentment. Each charge is too small to fight, and the speaker feels treated in a petty way.",
+      "plain": "add many small charges",
+      "why_strong": "Nickels and dimes are American coin names. In the UK, Australia and India nickel is a metal and dime is rarely used. British speakers hear the phrase in American media, so the UK gap is medium."
+     }
+    },
+    {
+     "term": "batting a thousand",
+     "verdict": "fixed",
+     "confidence": "high",
+     "issues": [
+      "Removed the banned word 'very' from the trap.",
+      "The second sentence gives evidence (twelve releases, no rollback). It supports the answer by inference and does not define the term. Accepted, but it is the easiest sentence in the set. Expect near-ceiling scores at step 2.",
+      "Picture verified: 1.000 is spoken as 'a thousand'.",
+      "Strongest trap in the set for cricket countries.",
+      "No dataset_term_id."
+     ],
+     "item": {
+      "term": "batting a thousand",
+      "role": "study",
+      "theme": "engineering",
+      "dataset_term_id": "",
+      "correct": "Succeeding on every single attempt",
+      "trap": "Handling a large volume of work",
+      "distractor": "Running well ahead of the schedule",
+      "trap_rationale": "In cricket a batter scores runs, so a thousand reads as a huge total. The inferred work meaning is high volume, not a perfect success rate.",
+      "sentence": "The new release checks are batting a thousand. Twelve releases went out this month and not one needed a rollback.",
+      "origin_label": "Baseball",
+      "picture": "A baseball batting average is hits divided by attempts, written to three places. A perfect record is 1.000, spoken as 'a thousand'.",
+      "adds": "It praises a perfect record so far and hints it is unlikely to last. It is also used with irony for someone who keeps failing.",
+      "plain": "a perfect record so far",
+      "why_strong": "The meaning depends on how baseball writes a batting average. Cricket speakers in the UK, Australia and India know batting as scoring runs, so a thousand means a large count. The wrong reading feels natural to them."
+     }
+    }
+   ],
+   "notes": "Reviewed all 12 items from my own knowledge of the idioms. No files were read or changed and nothing was looked up, so the origin and usage claims are unverified against a source. No item dropped. 'confidence' is my confidence that the claimed gap direction (Americans right, UK and India wrong on the word alone) is real.\n\nTwo items were fatal as drafted and are repaired with new sentences:\n- call an audible: the trap fitted the old sentence as well as the correct option.\n- inside baseball: the trap (confidential) was defensible with the old sentence.\n\nThree sentences made the trap or distractor too easy to accept or reject, and are repaired:\n- heavy hitter and nickel-and-dime: the second sentence defined the term.\n- bake-off: 'for one week' supported the trap.\n\nTwo items had elimination flaws, where the sentence's grammar fitted only the correct option: pre-wire and nickel-and-dime. All options now take the same object.\n\nFactual fixes:\n- in the weeds: the golf origin is unproven. The label now says the origin is uncertain.\n- play hardball: Australia does play softball.\n- heavy hitter: the origin is baseball and boxing.\n\nGap strength for analysis:\n- High: Monday morning quarterback, inside baseball, call an audible, batting a thousand, in the bullpen.\n- Medium: in the weeds, nickel-and-dime.\n- Low: play hardball, go to bat for, heavy hitter, bake-off. Expect UK and Indian readers to answer these right from the word alone. Treat them as low-gap comparison items, not as evidence for the thesis.\n- pre-wire is low for a different reason: many Americans outside consulting and large corporations miss it too.\n\nStyle: I removed the project's banned words ('very', 'that') from the options and sentences I touched. I did not check every sentence against the full banned-word list. British spelling 'criticises' is kept in two items; make spelling consistent across the item bank.\n\nOpen points for the author:\n- Five items have an empty dataset_term_id: Monday morning quarterback, inside baseball, call an audible, nickel-and-dime, batting a thousand.\n- SPORTS-029 (in the weeds) is filed under sports with an unproven sports origin.\n- Three sports items sit under the 'security' theme only because of their sentence content."
+  }
+ ]
+}

@@ -9,5 +9,7 @@ benchmark/results/mock-*.csv
 site/public/paper/
 paper/*.pdf
 site/public/review/
+# Study exports stay local until the author decides what to publish.
+data/study/
 # Filled review workbooks hold reviewer details. Import them, never commit them.
 *.xlsx
