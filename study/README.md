@@ -47,6 +47,25 @@ python3 scripts/study.py disable <token>            # switch one link off
 python3 scripts/study.py export                     # writes data/study/*.csv
 ```
 
+## Collate the answers
+
+```bash
+python3 scripts/study.py export        # database -> data/study/*.csv
+python3 scripts/study-report.py        # -> data/study/report.md and term-results.csv
+python3 scripts/study-report.py --all  # include the pilot and test cohorts
+```
+
+The report sorts people into three groups from two answers (country raised in, language at home): raised in the United States, native English speakers raised elsewhere, and non-native English speakers. It then gives:
+
+1. People per group and answers per term.
+2. The gap: share right from the word alone, per group, for American terms and for controls, and how much larger the gap is on American terms. This is the number the thesis rests on.
+3. The same after the sentence.
+4. Among right answers, how often the origin was new.
+5. Among wrong answers, how often the person chose the trap.
+6. One row per term in `term-results.csv`, with `guess_rate_us`, `guess_rate_non_us`, and `intuition_gap`: the measured columns the dataset is waiting for.
+
+Every share carries a 95% interval. A group under 5 people prints "too few". The report is the descriptive pass. The confirmatory test named in the research design is a mixed-effects model; run it on `trials.csv` once the term set is frozen.
+
 The label you type stays in the private `study_invites` table. The export holds an anonymous participant code, never the label or the link. You are still able to see who answered what in the database, and the consent text says so.
 
 The export writes two pairs of files. `participants-all.csv` and `trials-all.csv` hold everyone. `participants.csv` and `trials.csv` leave out the `pilot` and `test` cohorts. `data/study/` is ignored by git until you decide what to publish: in a small invited group, a country with one or two people identifies them.
