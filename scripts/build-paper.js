@@ -58,7 +58,7 @@ const blocks = {
     const out = [
       `This appendix lists every term in the dataset: ${live.length} terms, ${stats.validated} validated and ${stats.candidates} awaiting review. It is generated from the master file. A check mark (✓) marks a validated term. Each row gives the term, the picture an American holds, and the technical or business meaning.`,
       '',
-      'This is a living list. Send additions, corrections, and translations through github.com/openplimsoll/unwritten-curriculum.',
+      'This is a living list. Send additions, corrections, and translations through github.com/openfathom/unwritten-curriculum.',
       '',
     ];
     DOMAINS.forEach((d, i) => {

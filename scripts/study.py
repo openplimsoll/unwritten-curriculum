@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STUDY_URL = os.environ.get('STUDY_URL', 'https://openplimsoll.github.io/unwritten-curriculum/study/')
+STUDY_URL = os.environ.get('STUDY_URL', 'https://openfathom.github.io/unwritten-curriculum/study/')
 OUT = os.path.join(ROOT, 'data', 'study')
 PROFILE = ['raised_country', 'home_language', 'us_years', 'us_media_childhood', 'software_years', 'us_contact', 'english_ease']
 ITEMS = os.path.join(ROOT, 'site', 'public', 'study', 'items.json')

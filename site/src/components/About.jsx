@@ -19,7 +19,7 @@ export default function About() {
             <a href="https://huggingface.co/datasets/brettleehari/hidden-curriculum" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-blue-700 hover:text-blue-900 font-semibold transition">
               <Database className="mr-2 w-4 h-4" /> Dataset on HuggingFace
             </a>
-            <a href="https://github.com/openplimsoll/unwritten-curriculum" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-blue-700 hover:text-blue-900 font-semibold transition">
+            <a href="https://github.com/openfathom/unwritten-curriculum" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-blue-700 hover:text-blue-900 font-semibold transition">
               <ExternalLink className="mr-2 w-4 h-4" /> Source on GitHub
             </a>
           </div>

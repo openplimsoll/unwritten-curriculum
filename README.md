@@ -17,9 +17,9 @@ Nobody is wrong here. A speaker believes the word is plain English and does not 
 
 ## Resources
 
-- Site: https://openplimsoll.github.io/unwritten-curriculum/
+- Site: https://openfathom.github.io/unwritten-curriculum/
 - Dataset mirror: https://huggingface.co/datasets/brettleehari/hidden-curriculum
-- Paper: https://openplimsoll.github.io/unwritten-curriculum/paper/The_Hidden_Curriculum.pdf (source in `paper/`)
+- Paper: https://openfathom.github.io/unwritten-curriculum/paper/The_Hidden_Curriculum.pdf (source in `paper/`)
 - Author: Hariprasad Sudharshan
 
 ## One Source of Truth
@@ -141,7 +141,7 @@ Each row gets a decision: validate, candidate, or reject with a reason. Correcte
 
 ## The Study
 
-An invite-only page measures the gap the paper describes. Each participant gets a private link, picks a topic, and answers for a few words: once from the word alone, once with a sentence. Setup, commands, and open questions are in [study/README.md](study/README.md). Demo: https://openplimsoll.github.io/unwritten-curriculum/study/#demo
+An invite-only page measures the gap the paper describes. Each participant gets a private link, picks a topic, and answers for a few words: once from the word alone, once with a sentence. Setup, commands, and open questions are in [study/README.md](study/README.md). Demo: https://openfathom.github.io/unwritten-curriculum/study/#demo
 
 ## Run It Locally
 

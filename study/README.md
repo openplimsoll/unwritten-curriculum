@@ -2,13 +2,13 @@
 
 An invite-only page. Each person gets one private link from the author. The link is the login. Nobody enters without one.
 
-- Page: `site/public/study/` (published at https://openplimsoll.github.io/unwritten-curriculum/study/)
+- Page: `site/public/study/` (published at https://openfathom.github.io/unwritten-curriculum/study/)
 - Database setup: `study/supabase.sql`
 - Author's command: `scripts/study.py`
 - Question items: `site/public/study/items.json`
 - How the items and the research design were produced: `study/swarm-output-2026-12-27.json`
 - App review findings, plus 22 proposed stronger items not yet in the study: `study/app-review-and-proposed-items-2026-12-27.json`
-- Demo, saves nothing: https://openplimsoll.github.io/unwritten-curriculum/study/#demo
+- Demo, saves nothing: https://openfathom.github.io/unwritten-curriculum/study/#demo
 
 ## What a participant does
 

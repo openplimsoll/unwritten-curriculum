@@ -5,7 +5,7 @@ import stats from '../data/stats.json';
 import { DOMAIN_STYLE } from '../lib/story';
 import { fetchRepoStats, fetchRecentIssues, fetchContributors, timeAgo } from '../utils/githubApi';
 
-const OWNER = 'openplimsoll';
+const OWNER = 'openfathom';
 const REPO = 'unwritten-curriculum';
 
 // Domain counts come from the master CSV at build time.
@@ -188,7 +188,7 @@ export default function RepoStats() {
         {/* GitHub Repo Link */}
         <div className="text-center">
           <a
-            href="https://github.com/openplimsoll/unwritten-curriculum"
+            href="https://github.com/openfathom/unwritten-curriculum"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-lg font-semibold transition"

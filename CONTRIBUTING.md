@@ -4,7 +4,7 @@ Contributions arrive as pull requests against one file: `data/hidden-curriculum.
 
 ## The quick way
 
-1. Open https://openplimsoll.github.io/unwritten-curriculum/#contribute
+1. Open https://openfathom.github.io/unwritten-curriculum/#contribute
 2. Fill in the term and what you first thought it meant. The site builds the CSV row.
 3. Press "Copy row", then "Open the file on GitHub".
 4. Paste the row on a new line at the end of the file. For a term already in review, replace the line starting with its ID.
@@ -16,7 +16,7 @@ Send everything to arivu.ai.org@gmail.com. Your email address is never published
 
 Review existing terms:
 
-1. Open https://openplimsoll.github.io/unwritten-curriculum/#contribute and download the review sheet (Excel).
+1. Open https://openfathom.github.io/unwritten-curriculum/#contribute and download the review sheet (Excel).
 2. Fill in the "Start here" sheet. Answer in the amber columns of the "Review" sheet, for the terms you know.
 3. Save the file and attach it to an email.
 

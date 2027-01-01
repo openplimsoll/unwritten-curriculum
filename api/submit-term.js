@@ -2,7 +2,7 @@
 // Receives form submission and creates a GitHub Issue
 
 const ALLOWED_ORIGINS = [
-  'https://openplimsoll.github.io',
+  'https://openfathom.github.io',
   'http://localhost:5173',
   'http://localhost:3000',
 ];
@@ -73,7 +73,7 @@ module.exports = async function handler(req, res) {
 **Personal Story:** ${personal_story || 'Not provided'}`;
 
   const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
-  const GITHUB_REPO = process.env.GITHUB_REPO || 'openplimsoll/unwritten-curriculum';
+  const GITHUB_REPO = process.env.GITHUB_REPO || 'openfathom/unwritten-curriculum';
 
   if (!GITHUB_TOKEN) {
     return res.status(500).json({ error: 'Server configuration error' });

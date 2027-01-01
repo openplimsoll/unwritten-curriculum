@@ -478,9 +478,9 @@ Send corrections, additions, and translations. There is always room for improvem
 
 ## Data Availability
 
-- Repository and master dataset: github.com/openplimsoll/unwritten-curriculum (`data/hidden-curriculum.csv`)
+- Repository and master dataset: github.com/openfathom/unwritten-curriculum (`data/hidden-curriculum.csv`)
 - Dataset mirror: huggingface.co/datasets/brettleehari/hidden-curriculum
-- Website and submission form: openplimsoll.github.io/unwritten-curriculum
+- Website and submission form: openfathom.github.io/unwritten-curriculum
 
 One master file holds every term with a review status. This build holds {{validated}} validated terms with the full schema and {{candidates}} candidates with a cultural source and a technical meaning, awaiting review. Table 2, Table 8, and Appendix A of this paper are generated from the master file by the same pipeline which builds the website and the HuggingFace mirror, so a change to the data changes all three. The CDi benchmark code is in the same repository.
 
